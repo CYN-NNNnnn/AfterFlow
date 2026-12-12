@@ -132,6 +132,8 @@ type Host = {
   Load: () => Promise<Library>;
   Save: (d: Library, restore: boolean) => Promise<void>;
   Directory: () => Promise<string>;
+  PickDirectory: (recovering: boolean) => Promise<string>;
+  SwitchDirectory: (dir: string, revision: number) => Promise<void>;
   Export: (kind: string, data: string) => Promise<boolean>;
 };
 export const host = (window as Window & { go?: { main?: { App: Host } } }).go

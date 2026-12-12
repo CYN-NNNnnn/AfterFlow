@@ -64,6 +64,9 @@ func Open(dir string) (*Store, error) {
 }
 func openFile(p string, create bool) (*Store, error) {
 	_, statErr := os.Stat(p)
+	if statErr != nil && (!create || !os.IsNotExist(statErr)) {
+		return nil, statErr
+	}
 	db, err := sql.Open("sqlite", p+"?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)")
 	if err != nil {
 		return nil, err
@@ -87,7 +90,7 @@ func openFile(p string, create bool) (*Store, error) {
 }
 func (s *Store) Close() { s.db.Close() }
 func (s *Store) Previous() (Data, error) {
-	paths, err := filepath.Glob(filepath.Join(s.dir, "before-*.sqlite"))
+	paths, err := snapshots(s.dir)
 	if err != nil || len(paths) == 0 {
 		return Data{}, errors.New("没有副本")
 	}

@@ -13,6 +13,7 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 	"os"
 	"path/filepath"
+	"sync"
 	"time"
 )
 
@@ -20,27 +21,84 @@ import (
 var assets embed.FS
 
 type App struct {
-	ctx   context.Context
-	store *library.Store
-	dir   string
+	mu     sync.Mutex
+	ctx    context.Context
+	store  *library.Store
+	root   string
+	picked string
+	dir    string
 }
 
 var failure = errors.New("本地读写失败")
 
-func (a *App) Directory() string { return a.dir }
+func (a *App) Directory() string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.dir
+}
+
+func (a *App) PickDirectory(recovering bool) (string, error) {
+	title := "选择空文件夹存放典藏"
+	if recovering {
+		title = "选择包含 library.sqlite 的文件夹"
+	}
+	dir, err := runtime.OpenDirectoryDialog(a.ctx, runtime.OpenDialogOptions{Title: title, CanCreateDirectories: true})
+	if err != nil || dir == "" {
+		return "", err
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.picked = filepath.Clean(dir)
+	return a.picked, nil
+}
+
+func (a *App) SwitchDirectory(dir string, revision int) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if !filepath.IsAbs(dir) || dir != a.picked || a.root == "" {
+		return failure
+	}
+	var next *library.Store
+	var err error
+	if revision == -1 {
+		next, err = library.Reconnect(a.root, dir)
+	} else if a.store != nil {
+		next, err = a.store.Relocate(a.root, dir, revision)
+	} else {
+		return failure
+	}
+	if err != nil {
+		return failure
+	}
+	if a.store != nil {
+		a.store.Close()
+	}
+	a.store, a.dir, a.picked = next, dir, ""
+	return nil
+}
+
 func (a *App) Load() (library.Data, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.store == nil && a.root != "" {
+		a.store, a.dir, _ = library.OpenCurrent(a.root)
+	}
 	if a.store == nil {
 		return library.Data{}, failure
 	}
 	return a.store.Load()
 }
 func (a *App) Previous() (library.Data, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
 	if a.store == nil {
 		return library.Data{}, failure
 	}
 	return a.store.Previous()
 }
 func (a *App) Save(d library.Data, restore bool) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
 	if a.store == nil || a.store.Save(d, restore) != nil {
 		return failure
 	}
@@ -81,11 +139,12 @@ func main() {
 		OnStartup: func(ctx context.Context) {
 			a.ctx = ctx
 			if base := os.Getenv("LOCALAPPDATA"); base != "" {
-				a.dir = filepath.Join(base, "Afterglow", "Data")
-				a.store, _ = library.Open(a.dir)
+				a.root = filepath.Join(base, "Afterglow")
 			}
 		},
 		OnShutdown: func(_ context.Context) {
+			a.mu.Lock()
+			defer a.mu.Unlock()
 			if a.store != nil {
 				a.store.Close()
 			}

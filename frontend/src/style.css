@@ -760,6 +760,25 @@ center {
 .settings .link {
   color: var(--gold);
 }
+.paths {
+  text-align: left;
+}
+.paths p + p {
+  margin-top: 14px;
+}
+.paths strong {
+  display: block;
+  color: var(--gold);
+  font-weight: 500;
+}
+.location,
+.paths strong {
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.location + button {
+  flex-shrink: 0;
+}
 dialog {
   border: none;
   outline: 1px solid #ffffff18;

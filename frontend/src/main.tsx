@@ -12,6 +12,7 @@ import {
   Heart,
   Trash2,
   HardDrive,
+  FolderOpen,
   ArrowUpDown,
   ArchiveRestore,
   Download,
@@ -70,7 +71,10 @@ function App() {
     [message, tell] = useState(""),
     [error, report] = useState("");
   const [pending, stage] = useState<Library>(),
-    [directory, locate] = useState("当前浏览器 · IndexedDB（与桌面库分开）");
+    [destination, setDestination] = useState(""),
+    [directory, locate] = useState(
+      host ? "" : "当前浏览器 · IndexedDB（与桌面库分开）",
+    );
   const file = useRef<HTMLInputElement>(null),
     search = useRef<HTMLInputElement>(null),
     saving = useRef(false);
@@ -132,8 +136,13 @@ function App() {
         update(v);
         start(true);
       })
-      .catch(() => fail(true));
-    host?.Directory().then(locate);
+      .catch(() => fail(true))
+      .finally(() =>
+        host
+          ?.Directory()
+          .then(locate)
+          .catch(() => locate("")),
+      );
   }, []);
   useEffect(() => {
     if (!message) return;
@@ -174,7 +183,7 @@ function App() {
   }
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (e.isComposing || busy) return;
+      if (e.isComposing || busy || destination || !ready) return;
       const k = e.key.toLowerCase();
       if (e.ctrlKey || e.metaKey) {
         if (k === "s" && mode) {
@@ -211,7 +220,7 @@ function App() {
     try {
       await fn();
     } catch {
-      if (mode) report(msg);
+      if (mode || destination || fatal) report(msg);
       else tell(msg);
     } finally {
       saving.current = false;
@@ -355,13 +364,117 @@ function App() {
       )
     );
   }
+  function chooseDirectory() {
+    const desktop = host;
+    if (!desktop) return;
+    task(async () => {
+      const picked = await desktop.PickDirectory(fatal);
+      if (picked) setDestination(picked);
+    }, "无法打开文件夹选择窗口，请重试。");
+  }
+  function cancelDirectory() {
+    if (saving.current) return;
+    report("");
+    setDestination("");
+  }
+  function switchDirectory() {
+    const desktop = host;
+    if (!desktop) return;
+    task(
+      async () => {
+        await desktop.SwitchDirectory(destination, fatal ? -1 : d.revision);
+        if (fatal) return location.reload();
+        locate(destination);
+        setDestination("");
+        tell("已切换数据目录，原库已保留");
+      },
+      fatal
+        ? "无法打开该典藏，请选择包含有效 library.sqlite 的文件夹。"
+        : "未切换，仍在使用原库。请选择空文件夹，并检查可用空间和写入权限。",
+    );
+  }
+  const directoryDialog = destination && (
+    <Modal
+      title={fatal ? "重新定位典藏" : "更改数据目录"}
+      close={cancelDirectory}
+      error={error}
+    >
+      <div className="scroll paths">
+        {directory && (
+          <p>
+            原目录<strong>{directory}</strong>
+          </p>
+        )}
+        <p>
+          新目录<strong>{destination}</strong>
+        </p>
+        {fatal ? (
+          <p>校验后将打开这里的典藏，并记住新位置。两个目录的内容不会合并。</p>
+        ) : (
+          <>
+            <p>
+              将复制 {active.length} 部作品、回收站中的 {trash.length}{" "}
+              部作品及共 {d.entries.length} 次体验，包括标签、封面和恢复前副本。
+            </p>
+            <p>
+              校验通过后，新记录只写入新目录。原库会保留，已导出的 ZIP 和 CSV
+              留在原处。
+            </p>
+          </>
+        )}
+      </div>
+      <div className="actions">
+        <button className="ghost" disabled={busy} onClick={cancelDirectory}>
+          取消
+        </button>
+        <button className="primary" disabled={busy} onClick={switchDirectory}>
+          {busy
+            ? fatal
+              ? "正在校验…"
+              : "正在复制并校验…"
+            : fatal
+              ? "打开此典藏"
+              : "确认复制并切换"}
+        </button>
+      </div>
+    </Modal>
+  );
   if (!ready)
     return (
       <center>
         {fatal
           ? "无法打开本地典藏，请检查目录权限或数据库版本。为保护原库，已停止写入。"
           : "正在打开余映…"}
-        {fatal && <button onClick={() => location.reload()}>重试</button>}
+        {fatal && (
+          <>
+            {directory && <p className="location">{directory}</p>}
+            {host && (
+              <p>
+                如果磁盘已断开，请重新连接后重试。若已移动典藏，请重新定位。
+              </p>
+            )}
+            {error && !destination && <p role="alert">{error}</p>}
+            <div className="row">
+              <button
+                className="primary"
+                disabled={busy}
+                onClick={() => location.reload()}
+              >
+                重试
+              </button>
+              {host && (
+                <button
+                  className="ghost"
+                  disabled={busy}
+                  onClick={chooseDirectory}
+                >
+                  重新定位
+                </button>
+              )}
+            </div>
+            {directoryDialog}
+          </>
+        )}
       </center>
     );
   return (
@@ -720,7 +833,24 @@ function App() {
             )}
             <section>
               <h2>数据与备份</h2>
-              <p>数据目录　{directory}</p>
+              <div className="row">
+                <span className="location">数据目录　{directory}</span>
+                {host && (
+                  <button
+                    className="link"
+                    disabled={busy}
+                    onClick={chooseDirectory}
+                  >
+                    <FolderOpen />
+                    更改目录
+                  </button>
+                )}
+              </div>
+              {host && (
+                <p>
+                  请选择本机的空文件夹。切换前会复制并校验典藏，原库会保留。
+                </p>
+              )}
               <p>
                 最近备份{"　"}
                 {d.backup
@@ -802,10 +932,11 @@ function App() {
                 </button>
               </div>
             </section>
-            <p>余映 Afterglow　1.5.0-dev.1　·　离线使用，记录仅保存在本地</p>
+            <p>余映 Afterglow　1.5.0-dev.2　·　离线使用，记录仅保存在本地</p>
           </div>
         )}
       </main>
+      {directoryDialog}
       {mode && (
         <Modal
           key={mode}

@@ -4,7 +4,13 @@
 
 Wails v2 + Go + modernc SQLite 可以从当前 Linux 工具链生成 Windows x64 独立程序，无需 CGO。WebView2 渲染内嵌的 React、TypeScript 与 CSS。生产程序不启动 HTTP 监听服务，不连接外部数据源。当前没有账号、遥测、AI 或自动同步。
 
-入口 main_windows.go 在当前用户目录打开数据库，通过 Wails 的 main.App 提供 Load、Save、Directory、Previous 和 Export。原生导出只允许 zip 或 csv，使用系统保存对话框，独占创建文件。重名请另选文件名。预览使用相同的校验、编辑和打包逻辑，通过 IndexedDB 事务代替桌面存储。浏览器的备份时间表示已触发文件下载，无法确认用户最终是否保存文件。
+入口 main_windows.go 通过 Wails 的 main.App 提供 Load、Save、Directory、PickDirectory、SwitchDirectory、Previous 和 Export。原生导出只允许 zip 或 csv，使用系统保存对话框，独占创建文件。重名请另选文件名。预览使用相同的校验、编辑和打包逻辑，通过 IndexedDB 事务代替桌面存储。浏览器的备份时间表示已触发文件下载，无法确认用户最终是否保存文件。
+
+### 桌面目录 · 1.5.0-dev.2
+
+NSIS 从当前用户卸载注册项 InstallLocation 读取程序目录。首次 Load 在没有配置时打开或创建默认 Data 库，记录绝对路径到 `%LOCALAPPDATA%\Afterglow\library.path`。保存过路径后要求主库存在。失联可重试或通过原生对话框选回旧库。
+
+main.App 在切换期间串行处理数据库请求。只接受最近一次系统选择的路径。迁移核对空目录和版本号，用 VACUUM INTO 生成一致副本，独占创建并用 SHA-256 校验 before-*.sqlite 和主库。检查 SQLite 完整性、外键及读回内容后，以临时文件替换路径配置并交换连接。正常失败时尝试清理本次创建的文件，原库不删除。异常断电可能在目标留下未完成的副本。重新定位只打开并检查已有主库，不做合并。数据库和 ZIP 格式保持 v1。
 
 ## 数据边界
 
