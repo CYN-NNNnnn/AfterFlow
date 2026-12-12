@@ -1,4 +1,16 @@
-# 1.0.0-dev.2 Windows 验收 · 2026-12-12
+# 1.5.0-dev.1 典藏视图验收 · 2026-12-12
+
+| 检查 | 实测结果 |
+|---|---|
+| 工程 | TypeScript 与 Vite 构建成功，Go 2/2、Playwright 5/5 通过。使用独立输出目录，最终 dist/assets 只有一组 JS 和 CSS。 |
+| 艺术画廊 | 30 部测试作品，验证首尾翻页、键盘焦点、Enter 进入详情、弹窗内方向键隔离与相邻封面跳转。单部《雪国》横向封面完整显示，两次体验均可打开。 |
+| 虚拟书架 | 验证 30 部作品排架、筛选书籍与收藏后剩 3 部、搜索后剩 1 部、切换恢复滚动位置，刷新后记住上次视图。检查 1366×768、1920×1080、720×620、390×620 视口及横向溢出。 |
+| Windows 11 | 使用单独实例标识和 WebView2 自动化参数的测试构建，独立指定 LOCALAPPDATA 和 APPDATA。离线录入六类共 12 部虚构作品，关闭后重启，切换视图、翻页、筛选和查看详情。对比操作前后从 SQLite 读取的全部记录，结果一致。截图在 release/shots/windows-gallery.png、windows-shelf.png 和 windows-single.png。 |
+| 交付物 | NSIS 安装包解包后，主程序和 NOTICES.txt 均与原文件 SHA-256 一致。本轮未对用户正在使用的安装执行覆盖升级，未复测安装向导及卸载流程。 |
+
+按 README 执行测试，可用 `npm.cmd --prefix frontend test -- --grep "art gallery"` 单独运行新增测试。仅浏览器测试可由该命令复现。新视图在旧库和大批量高清封面下的性能仍待实测。
+
+## 1.0.0-dev.2 Windows 验收 · 2026-12-12
 
 Windows 11 x64 26H2，构建 26300.9974，当前窗口 96 DPI。WebView2 158.0.4370.61，Chrome 158.0.8127.109，Node 25.3.0，npm 11.6.2，Go 1.24.6，NSIS 3.11，Playwright 1.58.2。Go 2/2、Playwright 4/4 通过，`go mod verify` 通过。
 

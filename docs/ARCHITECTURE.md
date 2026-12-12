@@ -24,6 +24,14 @@ ZIP 采用不压缩存储，最大 256 MiB。manifest.json 存储 format=Aftergl
 
 atrium.png 和 shelves.png 为本项目通过 OpenAI 图像生成工具创作的放映机书房及六幅分类场景，无外部电影海报。mark.svg 是自绘日落标志，afterglow.ico 由它转换。界面使用系统字体及 Lucide 图标。测试用例只写入临时数据库，测试截图中的作品、文字和封面不会预置到用户库。
 
-## dev.2 的兼容性
+## 典藏视图 · 1.5.0-dev.1
+
+frontend/src/collection.tsx 使用主页面已筛选排序的作品数组。画廊最多挂载五幅作品，书架按窗口宽度自动排架。没有封面时复用 shelves.png 的六张分类场景排版，界面效果不会写入作品或备份。浏览方式保存在本地 WebView2 或浏览器的 localStorage，键为 collection-view。各视图滚动位置及画廊当前作品仅在会话期间保留，筛选或排序变化时重置。
+
+frontend/public/walnut.png 由内置 image_gen 工具为本项目生成。生成提示词如下。
+
+> Photorealistic seamless walnut wood texture for a virtual bookshelf. One uninterrupted surface, fine flowing horizontal grain, warm smoked brown, matte satin finish, flat even diffuse lighting, orthographic front view, edge to edge, landscape 3:2. No seams, objects, lettering or borders.
+
+## 1.0.0-dev.2 的兼容性
 
 dev.1 与 dev.2 共用 SQLite user_version=1 和备份格式 v1。浏览器在首次恢复前若尚无 current 键，会在同一事务把空库写入 previous。用户选择“找回恢复前的副本”后可以回到首次启动状态。桌面仍使用 SQLite 快照。

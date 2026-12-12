@@ -8,8 +8,6 @@ import {
   Search,
   History,
   ChevronRight,
-  LayoutGrid,
-  List,
   X,
   Heart,
   Trash2,
@@ -43,6 +41,13 @@ import {
 } from "./library";
 import { icons, Cover, Detail, Editor, Modal, Rating } from "./components";
 import "./style.css";
+import {
+  Bookshelf,
+  Gallery,
+  ViewSwitcher,
+  initialView,
+  type View,
+} from "./collection";
 
 const preview = !host && location.hostname.endsWith(".chatgpt.site");
 const pages = ["序厅", "典藏", "设置"];
@@ -55,7 +60,8 @@ function App() {
     [fatal, fail] = useState(false);
   const [page, go] = useState(0),
     [filters, filter] = useState(clean),
-    [list, toggle] = useState(false),
+    [view, setView] = useState(initialView),
+    [galleryId, focusWork] = useState(""),
     [sort, order] = useState(0);
   const [mode, setMode] = useState<Mode>(""),
     [selection, select] = useState<Work>(),
@@ -102,6 +108,24 @@ function App() {
     visible.sort((a, b) => a.title.localeCompare(b.title, "zh-CN"));
   if (sort === 3)
     visible.sort((a, b) => (last(b)?.score ?? -1) - (last(a)?.score ?? -1));
+  const galleryIndex = Math.max(
+    0,
+    visible.findIndex((w) => w.id === galleryId),
+  );
+  const positions = useRef<Partial<Record<View, number>>>({});
+  function switchView(next: View) {
+    if (view === next) return;
+    positions.current[view] = window.scrollY;
+    setView(next);
+    localStorage.setItem("collection-view", next);
+    requestAnimationFrame(() =>
+      window.scrollTo(0, positions.current[next] ?? 0),
+    );
+  }
+  useEffect(() => {
+    positions.current = {};
+    focusWork("");
+  }, [filters, sort]);
   useEffect(() => {
     load()
       .then((v) => {
@@ -579,22 +603,7 @@ function App() {
                     ))}
                   </select>
                 </label>
-                <button
-                  className="icon"
-                  aria-label="封面网格"
-                  aria-pressed={!list}
-                  onClick={() => toggle(false)}
-                >
-                  <LayoutGrid />
-                </button>
-                <button
-                  className="icon"
-                  aria-label="紧凑列表"
-                  aria-pressed={list}
-                  onClick={() => toggle(true)}
-                >
-                  <List />
-                </button>
+                <ViewSwitcher view={view} change={switchView} />
               </div>
             </div>
             <div className="filters">
@@ -647,9 +656,7 @@ function App() {
                 </button>
               )}
             </div>
-            {visible.length ? (
-              cards(visible, list)
-            ) : (
+            {visible.length === 0 ? (
               <div className="empty">
                 <LibraryBig />
                 <h2>{advanced ? "没有匹配的作品" : "典藏还是空的"}</h2>
@@ -663,6 +670,18 @@ function App() {
                   添加作品
                 </button>
               </div>
+            ) : view === "gallery" ? (
+              <Gallery
+                works={visible}
+                index={galleryIndex}
+                entry={last(visible[galleryIndex])}
+                focusWork={focusWork}
+                open={(w) => modal("view", w)}
+              />
+            ) : view === "bookshelf" ? (
+              <Bookshelf works={visible} open={(w) => modal("view", w)} />
+            ) : (
+              cards(visible, view === "list")
             )}
           </div>
         )}
@@ -783,7 +802,7 @@ function App() {
                 </button>
               </div>
             </section>
-            <p>余映 Afterglow　1.0.0-dev.2　·　离线使用，记录仅保存在本地</p>
+            <p>余映 Afterglow　1.5.0-dev.1　·　离线使用，记录仅保存在本地</p>
           </div>
         )}
       </main>

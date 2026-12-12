@@ -93,6 +93,22 @@ test("雪国 · restart, search, repeat, edit, portable ZIP and CSV", async ({
   await p.getByLabel("按标签筛选").selectOption("孤独");
   await click(p, "只看收藏");
   await expect(p.locator(".item")).toHaveCount(1);
+  for (const [name, selector] of [
+    ["艺术画廊", ".canvas"],
+    ["虚拟书架", ".volume"],
+  ]) {
+    await click(p, name);
+    const cover = p.locator(selector + " img");
+    await expect(cover).toBeVisible();
+    await expect
+      .poll(() => cover.evaluate((img: HTMLImageElement) => img.naturalWidth))
+      .toBe(1200);
+    await snap(p, name === "艺术画廊" ? "single-gallery" : "single-book");
+    await cover.click();
+    await expect(p.locator("article")).toHaveCount(2);
+    await p.keyboard.press("Escape");
+  }
+  await click(p, "封面网格");
   await q.fill("别的");
   await expect(p.locator(".empty")).toBeVisible();
   await click(p, "清空条件");
@@ -251,9 +267,7 @@ test("long titles, keyboard and scroll", async ({ page: p }) => {
     await nav(p, "序厅");
   }
 });
-test("gallery, status sorting, scroll and recovery snapshot", async ({
-  page: p,
-}) => {
+async function sampleCollection(p: Page) {
   await open(p);
   await p.evaluate(async () => {
     const db = await new Promise<IDBDatabase>((resolve) => {
@@ -309,6 +323,11 @@ test("gallery, status sorting, scroll and recovery snapshot", async ({
   });
   await p.reload();
   await expect(p.locator(".shelf")).toHaveCount(4);
+}
+test("gallery, status sorting, scroll and recovery snapshot", async ({
+  page: p,
+}) => {
+  await sampleCollection(p);
   await snap(p, "gallery");
   await nav(p, "典藏");
   await p.getByLabel("排序").selectOption("3");
@@ -338,4 +357,76 @@ test("gallery, status sorting, scroll and recovery snapshot", async ({
   await click(p, "找回恢复前的副本");
   await click(p, "确认替换并恢复");
   await expect(p.locator("footer")).toContainText("31 部作品");
+});
+
+test("art gallery and bookshelf share the collection and remember positions", async ({
+  page: p,
+  context,
+}) => {
+  await sampleCollection(p);
+  await nav(p, "典藏");
+  await click(p, "艺术画廊");
+  const title = p.locator(".galleryInfo h2");
+  await expect(title).toHaveText("冬日来信");
+  await snap(p, "art-gallery");
+  await click(p, "上一部");
+  await expect(title).toHaveText("雾中城堡 5");
+  await p.keyboard.press("ArrowRight");
+  await click(p, "浏览《晚风过境》");
+  await expect(title).toHaveText("晚风过境");
+  await btn(p, "查看详情").focus();
+  await p.keyboard.press("ArrowRight");
+  await expect(btn(p, "查看详情")).toBeFocused();
+  await p.keyboard.press("Enter");
+  await expect(p.locator("dialog")).toContainText("夏天的回声");
+  await p.keyboard.press("Escape");
+  await click(p, "上一部");
+  await click(p, "查看详情");
+  await p.keyboard.press("ArrowRight");
+  await expect(p.locator("dialog")).toContainText("晚风过境");
+  await p.keyboard.press("Escape");
+  await expect(title).toHaveText("晚风过境");
+  await click(p, "虚拟书架");
+  await expect(p.locator(".volume")).toHaveCount(30);
+  await snap(p, "bookshelf");
+  await context.setOffline(true);
+  await p.evaluate(() => window.scrollTo(0, 380));
+  await p.waitForTimeout(200);
+  const y = await p.evaluate(() => scrollY);
+  await btn(p, "艺术画廊").evaluate((b) => b.click());
+  await expect(title).toHaveText("晚风过境");
+  await click(p, "虚拟书架");
+  await expect.poll(() => p.evaluate(() => scrollY)).toBe(y);
+  await p.getByLabel("按类型筛选").selectOption("书籍");
+  await click(p, "只看收藏");
+  await expect(p.locator(".volume")).toHaveCount(3);
+  await click(p, "艺术画廊");
+  await expect(p.getByLabel("浏览进度")).toHaveAttribute("max", "3");
+  await p.getByLabel("搜索作品").fill("日记 3");
+  await expect(title).toHaveText("夜航日记 3");
+  await expect(btn(p, "下一部")).toHaveCount(0);
+  await click(p, "虚拟书架");
+  await p.locator(".volume").click();
+  await expect(p.locator("dialog")).toContainText("夜航日记 3");
+  await p.keyboard.press("Escape");
+  await click(p, "清空条件");
+  for (const width of [720, 390, 1920]) {
+    await p.setViewportSize({ width, height: width === 1920 ? 1080 : 620 });
+    for (const name of ["虚拟书架", "艺术画廊"]) {
+      await click(p, name);
+      expect(
+        await p.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(width);
+      await snap(
+        p,
+        (name === "虚拟书架" ? "bookshelf" : "art-gallery") + width,
+      );
+    }
+  }
+  await context.setOffline(false);
+  await p.reload();
+  await nav(p, "典藏");
+  await expect(btn(p, "艺术画廊")).toHaveAttribute("aria-pressed", "true");
+  await click(p, "封面网格");
+  await expect(p.locator(".grid .item")).toHaveCount(30);
 });
