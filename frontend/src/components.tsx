@@ -14,6 +14,8 @@ import {
   Plus,
   Star,
   RotateCcw,
+  Maximize2,
+  Minimize2,
   Check,
 } from "lucide-react";
 import {
@@ -27,14 +29,17 @@ import {
   type Work,
   type Entry,
 } from "./library";
+import { useAtmosphere } from "./atmosphere";
 export const icons = [Clapperboard, Tv, Orbit, Earth, BookOpen, Gamepad2];
 export function Modal({
   title,
+  cinema,
   close,
   children,
   error,
 }: {
   title: string;
+  cinema?: { expanded: boolean; toggle: () => void };
   close: () => void;
   children: ReactNode;
   error: string;
@@ -49,14 +54,29 @@ export function Modal({
   return (
     <dialog
       ref={ref}
+      className={
+        cinema ? "cinema" + (cinema.expanded ? " expanded" : "") : undefined
+      }
       aria-label={title}
       onCancel={(e) => {
         e.preventDefault();
-        close();
+        if (cinema?.expanded) cinema.toggle();
+        else close();
       }}
     >
       <div className="dialogHead">
-        <h2>{title}</h2>
+        {cinema ? (
+          <button
+            className="icon"
+            aria-label={cinema.expanded ? "退出沉浸模式" : "沉浸模式"}
+            title={cinema.expanded ? "退出沉浸模式" : "沉浸模式"}
+            onClick={cinema.toggle}
+          >
+            {cinema.expanded ? <Minimize2 /> : <Maximize2 />}
+          </button>
+        ) : (
+          <h2>{title}</h2>
+        )}
         <button className="icon" aria-label="关闭" onClick={close}>
           <X />
         </button>
@@ -412,26 +432,66 @@ export function Detail({
   remove: () => void;
   busy: boolean;
 }) {
+  const index = types.indexOf(w.type);
+  const Icon = icons[index];
+  const atmosphere = useAtmosphere(w.cover);
   return (
-    <div className="scroll">
-      <div className="details">
-        <Cover w={w} />
-        <div>
-          <div className="meta">
-            {w.type}　{states(w.type)[w.state]}　<Rating e={entries[0]} />
+    <div className={"feature tone" + index} style={atmosphere}>
+      <div className="featureArt">
+        {w.cover ? (
+          <img src={w.cover} alt={w.title + "封面"} />
+        ) : (
+          <Cover w={w} />
+        )}
+        <div className="accession">
+          收录于{" "}
+          {new Date(w.created).toLocaleDateString("zh-CN", {
+            year: "numeric",
+            month: "2-digit",
+            day: "2-digit",
+          })}
+        </div>
+      </div>
+      <div
+        className="featureBody"
+        tabIndex={0}
+        aria-label="作品资料与体验"
+        role="region"
+      >
+        <div className="workInfo">
+          <div className="workKind">
+            <Icon />
+            {w.type}
+            {w.year && <span>{w.year}</span>}
           </div>
           <h2>{w.title}</h2>
-          {w.original && <p>{w.original}</p>}
-          <p>{[w.creator, w.year].filter(Boolean).join(" · ")}</p>
-          <div className="tags">
-            {w.tags.map((t) => (
-              <span key={t}>{t}</span>
-            ))}
+          {w.original && <p className="originalTitle">{w.original}</p>}
+          <div className="credits">
+            {w.creator && <span>{w.creator}</span>}
+            <span>{states(w.type)[w.state]}</span>
+            <Rating e={entries[0]} />
           </div>
+          {w.tags.length > 0 && (
+            <div className="tags">
+              {w.tags.map((t) => (
+                <span key={t}>{t}</span>
+              ))}
+            </div>
+          )}
           <div className="tools">
-            <button onClick={edit}>
-              <Pencil />
-              编辑资料
+            <button
+              className="primary"
+              disabled={busy}
+              onClick={() => record()}
+            >
+              {entries.length ? <RotateCcw /> : <Plus />}
+              {entries.length
+                ? w.type === "书籍"
+                  ? "重读"
+                  : w.type === "游戏"
+                    ? "再玩一次"
+                    : "再次观看"
+                : "记录完成"}
             </button>
             <button
               disabled={busy}
@@ -441,40 +501,52 @@ export function Detail({
               <Heart fill={w.favorite ? "currentColor" : "none"} />
               {w.favorite ? "已收藏" : "收藏"}
             </button>
-            <button onClick={remove} aria-label="移入回收站">
+            <button disabled={busy} onClick={edit}>
+              <Pencil />
+              编辑资料
+            </button>
+            <button
+              disabled={busy}
+              className="icon"
+              onClick={remove}
+              aria-label="移入回收站"
+              title="移入回收站"
+            >
               <Trash2 />
             </button>
           </div>
+          {w.description && <p className="prose synopsis">{w.description}</p>}
+          <section className="chronicle" aria-label="体验时间轴">
+            <h3>
+              体验记录 <span>{entries.length}</span>
+            </h3>
+            {entries.map((e) => (
+              <article key={e.id}>
+                <div className="eventHead">
+                  {e.date ? (
+                    <time dateTime={e.date}>{e.date}</time>
+                  ) : (
+                    <span>日期未知</span>
+                  )}
+                  <Rating e={e} />
+                  <button
+                    disabled={busy}
+                    className="link"
+                    onClick={() => record(e)}
+                  >
+                    <Pencil />
+                    编辑体验
+                  </button>
+                </div>
+                <p className="prose">{e.note || "没有填写短评"}</p>
+              </article>
+            ))}
+            {!entries.length && (
+              <p>还没有体验记录。完成后，来写下第一条感想吧。</p>
+            )}
+          </section>
         </div>
       </div>
-      {w.description && <p className="prose">{w.description}</p>}
-      <div className="sectionHead">
-        <h3>体验记录 · {entries.length}</h3>
-        <button className="primary" onClick={() => record()}>
-          {entries.length ? <RotateCcw /> : <Plus />}
-          {entries.length
-            ? w.type === "书籍"
-              ? "重读"
-              : w.type === "游戏"
-                ? "再玩一次"
-                : "再次观看"
-            : "记录完成"}
-        </button>
-      </div>
-      {entries.map((e) => (
-        <article key={e.id}>
-          <div className="row">
-            <span>{e.date || "日期未知"}</span>
-            <Rating e={e} />
-            <button className="link" onClick={() => record(e)}>
-              <Pencil />
-              编辑体验
-            </button>
-          </div>
-          <p className="prose">{e.note || "没有填写短评"}</p>
-        </article>
-      ))}
-      {!entries.length && <p>还没有体验记录。完成后，来写下第一条感想吧。</p>}
     </div>
   );
 }

@@ -42,6 +42,8 @@ import {
 } from "./library";
 import { icons, Cover, Detail, Editor, Modal, Rating } from "./components";
 import "./style.css";
+import "./feature.css";
+import { useAtmosphere } from "./atmosphere";
 import {
   Bookshelf,
   Gallery,
@@ -79,6 +81,7 @@ function App() {
     search = useRef<HTMLInputElement>(null),
     saving = useRef(false);
   const [reduced, reduce] = useState(localStorage.getItem("motion") === "off");
+  const [expanded, expand] = useState(false);
   const scroll = useRef([0, 0, 0]);
   const active = useMemo(
     () =>
@@ -96,6 +99,7 @@ function App() {
     .filter((w) => last(w))
     .sort((a, b) => dateKey(b).localeCompare(dateKey(a)));
   const hero = recent[0] || active[0];
+  const atmosphere = useAtmosphere(page === 0 ? hero?.cover : undefined);
   const advanced = Object.values(filters).some(Boolean);
   const visible = active.filter(
     (w) =>
@@ -150,6 +154,7 @@ function App() {
     return () => clearTimeout(timeout);
   }, [message]);
   function modal(m: Mode, w?: Work, e?: Entry) {
+    if (!m) expand(false);
     report("");
     setMode(m);
     if (w) select(w);
@@ -551,7 +556,13 @@ function App() {
       <main key={page}>
         {page === 0 && (
           <>
-            <section className={"hero " + (hero ? "filled" : "welcome")}>
+            <section
+              style={atmosphere}
+              className={
+                "hero " +
+                (hero ? "filled tone" + types.indexOf(hero.type) : "welcome")
+              }
+            >
               {hero?.cover && (
                 <div
                   className="blur"
@@ -932,7 +943,7 @@ function App() {
                 </button>
               </div>
             </section>
-            <p>余映 Afterglow　1.5.0-dev.2　·　离线使用，记录仅保存在本地</p>
+            <p>余映 Afterglow　1.5.0-dev.3　·　离线使用，记录仅保存在本地</p>
           </div>
         )}
       </main>
@@ -940,6 +951,11 @@ function App() {
       {mode && (
         <Modal
           key={mode}
+          cinema={
+            mode === "view"
+              ? { expanded, toggle: () => expand(!expanded) }
+              : undefined
+          }
           close={close}
           error={error}
           title={

@@ -11,6 +11,7 @@ import {
 import { types, states, type Entry, type Work } from "./library";
 import { Rating } from "./components";
 import "./collection.css";
+import { useAtmosphere } from "./atmosphere";
 
 const views = [
   { id: "grid", label: "封面网格", icon: LayoutGrid },
@@ -129,6 +130,7 @@ export function Gallery({
   entry,
 }: GalleryProps) {
   const work = works[index];
+  const atmosphere = useAtmosphere(work.cover);
   const count = works.length;
   const at = (offset: number) => works[(index + offset + count) % count];
   const step = (offset: number) => focusWork(at(offset).id);
@@ -170,14 +172,9 @@ export function Gallery({
   return (
     <section
       className={`artGallery tone${types.indexOf(work.type)}`}
+      style={atmosphere}
       aria-label="艺术画廊"
     >
-      {work.cover && (
-        <div
-          className="galleryLight"
-          style={{ backgroundImage: `url(${work.cover})` }}
-        />
-      )}
       <div className="exhibit" data-count={count}>
         {offsets.map((offset) => {
           const item = at(offset);

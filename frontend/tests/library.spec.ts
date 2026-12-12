@@ -430,3 +430,106 @@ test("art gallery and bookshelf share the collection and remember positions", as
   await click(p, "封面网格");
   await expect(p.locator(".grid .item")).toHaveCount(30);
 });
+
+test("offline cover tones, immersion and timeline", async ({ page: p }) => {
+  await open(p);
+  await p.context().setOffline(true);
+  for (const [title, color] of [
+    ["薄暮", "#a12a16"],
+    ["蓝夜", "#0b205d"],
+    ["雪光", "#fafafa"],
+    ["墨", "#050505"],
+    ["留白", ""],
+  ]) {
+    await add(p, title, "电影");
+    if (color) {
+      const encoded = await p.evaluate((c) => {
+        const canvas = document.createElement("canvas");
+        canvas.width = 480;
+        canvas.height = 300;
+        const ctx = canvas.getContext("2d")!;
+        ctx.fillStyle = c;
+        ctx.fillRect(0, 0, 480, 300);
+        return canvas.toDataURL().split(",")[1];
+      }, color);
+      await p
+        .locator("dialog input[type=file]")
+        .setInputFiles({
+          name: "横图.png",
+          mimeType: "image/png",
+          buffer: Buffer.from(encoded, "base64"),
+        });
+      await expect(p.locator("dialog img")).toBeVisible();
+    }
+    await save(p);
+    await click(p, "查看详情");
+    const feature = p.locator(".feature");
+    const tone = () =>
+      feature.evaluate((el) =>
+        getComputedStyle(el).getPropertyValue("--atmosphere").trim(),
+      );
+    if (color) {
+      await expect.poll(tone).toMatch(/^rgb/);
+      const rgb = (await tone()).match(/\d+/g)!.map(Number);
+      if (title === "薄暮") expect(rgb[0]).toBeGreaterThan(rgb[2]);
+      else if (title === "蓝夜") expect(rgb[2]).toBeGreaterThan(rgb[0]);
+      else expect(rgb).toEqual([93, 99, 112]);
+      const box = await p.locator(".featureArt img").boundingBox();
+      expect(box!.width / box!.height).toBeCloseTo(1.6, 1);
+      await expect
+        .poll(() =>
+          p
+            .locator(".hero")
+            .evaluate((el) =>
+              getComputedStyle(el).getPropertyValue("--atmosphere").trim(),
+            ),
+        )
+        .toBe(await tone());
+    } else {
+      expect(await tone()).toBe("");
+      await expect(feature.locator(".cover")).toBeVisible();
+    }
+    await p.keyboard.press("Escape");
+  }
+  await nav(p, "典藏");
+  await click(p, "艺术画廊");
+  await click(p, "下一部");
+  const title = await p.locator(".galleryInfo h2").innerText();
+  await click(p, "查看详情");
+  await click(p, "沉浸模式");
+  await expect(p.locator("dialog.expanded")).toBeVisible();
+  await click(p, "记录完成");
+  await p.getByLabel("短评").fill("第一次看");
+  await save(p);
+  await expect(p.locator("dialog.expanded")).toBeVisible();
+  await click(p, "再次观看");
+  await p.getByLabel("短评").fill("重温");
+  await save(p);
+  const events = p.getByLabel("体验时间轴").locator("article");
+  await expect(events).toHaveCount(2);
+  await expect(events.first()).toContainText("重温");
+  for (const [width, height] of [
+    [1366, 768],
+    [720, 540],
+    [390, 844],
+  ]) {
+    await p.setViewportSize({ width, height });
+    await expect
+      .poll(() =>
+        p.locator(".feature").evaluate((el) => el.scrollWidth - el.clientWidth),
+      )
+      .toBe(0);
+    await expect
+      .poll(() =>
+        p
+          .locator(".featureBody")
+          .evaluate((el) => el.scrollWidth - el.clientWidth),
+      )
+      .toBe(0);
+  }
+  await p.keyboard.press("Escape");
+  await expect(p.locator("dialog.expanded")).toHaveCount(0);
+  await expect(p.locator("dialog")).toBeVisible();
+  await p.keyboard.press("Escape");
+  await expect(p.locator(".galleryInfo h2")).toHaveText(title);
+});
