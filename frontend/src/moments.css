@@ -1,0 +1,221 @@
+.momentTabs {
+  display: flex;
+  gap: clamp(18px, 2.1vw, 40px);
+  align-items: center;
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+.momentTabs button {
+  font-size: clamp(13px, 1vw, 16px);
+  letter-spacing: 0.06em;
+  padding: 6px 0 10px;
+  color: #c2beb9;
+  position: relative;
+  gap: 7px;
+}
+.momentTabs button::after {
+  position: absolute;
+  content: "";
+  inset: auto 1px 0;
+  height: 2px;
+  background: var(--gold);
+  transform: scaleX(0);
+  transition: transform 0.23s;
+}
+.momentTabs button[aria-pressed="true"]::after {
+  transform: scaleX(1);
+}
+.momentTabs button[aria-pressed="true"],
+.momentTabs button:hover,
+.momentActions .swap:hover {
+  color: var(--gold);
+}
+.momentTabs svg,
+.momentActions .swap svg {
+  width: 16px;
+  height: 16px;
+}
+.momentText,
+.momentCover {
+  animation: appear 0.36s ease-out;
+}
+.momentCover {
+  width: 100%;
+}
+.momentText strong {
+  color: var(--gold);
+  font-weight: 500;
+  margin-right: 1em;
+  white-space: nowrap;
+}
+.momentText h1.dailyLine {
+  font-size: clamp(27px, 2.25vw, 44px);
+  line-height: 1.58;
+  margin-block: clamp(18px, 2vw, 36px) 12px;
+  -webkit-line-clamp: 3;
+  text-wrap: pretty;
+}
+.dailyLine::before,
+.dailyLine::after {
+  color: var(--gold);
+  font-family: Georgia, serif;
+}
+.dailyLine::before {
+  content: "“";
+}
+.dailyLine::after {
+  content: "”";
+}
+.quoteCredit {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-bottom: clamp(22px, 2.5vw, 42px);
+  font-size: 16px;
+  overflow-wrap: anywhere;
+  color: var(--gold);
+}
+.quoteCredit time,
+.heroChooser span {
+  color: #bcb6af;
+  font-size: 14px;
+}
+.heroChooser,
+.momentActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.heroChooser {
+  margin: 22px 0 24px;
+}
+.heroChooser select {
+  background: #15161980;
+  font-size: 14px;
+  padding: 8px 10px;
+}
+.heroChooser option:disabled {
+  color: #89898e;
+}
+.momentActions .swap {
+  color: #cfcac2;
+  padding: 8px 5px;
+}
+.momentActions small {
+  font-variant-numeric: tabular-nums;
+  color: var(--dim);
+}
+.moments .intro {
+  width: 62%;
+}
+.moments .poster {
+  flex-shrink: 0;
+}
+.chronicle article[data-source]::after {
+  background: var(--gold);
+  box-shadow:
+    0 0 0 5px #dfb57525,
+    0 0 16px #e4bd8066;
+}
+.chronicle article[data-source] .prose {
+  color: #ffdfa9;
+}
+@media (max-width: 1120px) {
+  .momentTabs {
+    column-gap: 16px;
+  }
+  .momentTabs button {
+    letter-spacing: 0.02em;
+  }
+  .moments .poster {
+    margin-right: 8%;
+  }
+}
+@media (max-width: 800px) {
+  .momentTabs svg {
+    display: none;
+  }
+  .momentTabs {
+    column-gap: 13px;
+  }
+  .moments .poster {
+    margin-right: 4%;
+  }
+  .momentActions {
+    gap: 8px;
+  }
+  .momentActions .ghost,
+  .momentActions .primary {
+    padding: 0 12px;
+    font-size: 14px;
+  }
+  .momentActions small {
+    display: none;
+  }
+  .heroChooser {
+    gap: 7px;
+  }
+  .heroChooser select {
+    font-size: 13px;
+    padding: 7px 6px;
+  }
+}
+@media (max-width: 680px) {
+  .moments .heroInner {
+    position: relative;
+    padding: 70px 0 38px;
+    min-height: 368px;
+  }
+  .moments .intro {
+    position: static;
+  }
+  .moments .poster {
+    margin: 0;
+  }
+  .momentTabs {
+    position: absolute;
+    top: 18px;
+    left: 0;
+    right: 0;
+    gap: 0 3.6vw;
+  }
+  .momentTabs button {
+    font-size: clamp(11px, 3.16vw, 14px);
+  }
+  .momentText h1.dailyLine {
+    font-size: 22px;
+    -webkit-line-clamp: 4;
+  }
+  .momentText strong {
+    display: block;
+    white-space: normal;
+  }
+  .quoteCredit {
+    font-size: 14px;
+  }
+  .momentActions .ghost,
+  .momentActions .primary {
+    padding: 0 10px;
+    min-height: 38px;
+  }
+  .momentActions .ghost svg,
+  .momentActions .primary svg {
+    display: none;
+  }
+  .heroChooser {
+    margin: 12px 0;
+  }
+  .heroChooser span {
+    font-size: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .momentTabs button::after {
+    transition: none;
+  }
+}
+.reduced .momentTabs button::after {
+  transition: none;
+}

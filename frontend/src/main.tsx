@@ -43,7 +43,7 @@ import {
 import { icons, Cover, Detail, Editor, Modal, Rating } from "./components";
 import "./style.css";
 import "./feature.css";
-import { useAtmosphere } from "./atmosphere";
+import { Moments } from "./Moments";
 import {
   Bookshelf,
   Gallery,
@@ -99,7 +99,7 @@ function App() {
     .filter((w) => last(w))
     .sort((a, b) => dateKey(b).localeCompare(dateKey(a)));
   const hero = recent[0] || active[0];
-  const atmosphere = useAtmosphere(page === 0 ? hero?.cover : undefined);
+
   const advanced = Object.values(filters).some(Boolean);
   const visible = active.filter(
     (w) =>
@@ -556,82 +556,39 @@ function App() {
       <main key={page}>
         {page === 0 && (
           <>
-            <section
-              style={atmosphere}
-              className={
-                "hero " +
-                (hero ? "filled tone" + types.indexOf(hero.type) : "welcome")
-              }
-            >
-              {hero?.cover && (
-                <div
-                  className="blur"
-                  style={{ backgroundImage: "url(" + hero.cover + ")" }}
-                />
-              )}
-              <div className="wrap heroInner">
-                <div className="intro">
-                  <div className="eyebrow">
-                    <i />
-                    {hero
-                      ? last(hero)
-                        ? "最近体验"
-                        : "最近添加"
-                      : "私人数字图书馆"}
-                  </div>
-                  {hero ? (
-                    <>
-                      <h1 title={hero.title}>{hero.title}</h1>
-                      <div className="heroMeta">
-                        {[
-                          hero.type,
-                          hero.creator,
-                          hero.year,
-                          states(hero.type)[hero.state],
-                          last(hero)?.date,
-                        ]
-                          .filter(Boolean)
-                          .map((s, i) => (
-                            <span key={i}>{s}</span>
-                          ))}
-                        <Rating e={last(hero)} />
-                      </div>
-                      <p>{last(hero)?.note || hero.description}</p>
-                      <button
-                        className="primary"
-                        onClick={() => modal("view", hero)}
-                      >
-                        查看详情
-                        <ChevronRight />
+            {hero ? (
+              <Moments
+                active={active}
+                latest={hero}
+                entries={entries}
+                open={(w, e) => modal("view", w, e)}
+                repeat={(w) =>
+                  modal("record", w, { ...newEntry(w.id), created: "" })
+                }
+              />
+            ) : (
+              <section className="hero welcome">
+                <div className="wrap heroInner">
+                  <div className="intro">
+                    <div className="eyebrow">
+                      <i />
+                      私人数字图书馆
+                    </div>
+                    <h1>
+                      欢迎来到<span>余映</span>
+                    </h1>
+                    <p>有些故事结束了，却依然在我们身上继续。</p>
+                    <div className="row">
+                      <button className="primary" onClick={add}>
+                        <Plus />
+                        添加第一部作品
                       </button>
-                    </>
-                  ) : (
-                    <>
-                      <h1>
-                        欢迎来到<span>余映</span>
-                      </h1>
-                      <p>有些故事结束了，却依然在我们身上继续。</p>
-                      <div className="row">
-                        <button className="primary" onClick={add}>
-                          <Plus />
-                          添加第一部作品
-                        </button>
-                        {restoreButton}
-                      </div>
-                    </>
-                  )}
+                      {restoreButton}
+                    </div>
+                  </div>
                 </div>
-                {hero && (
-                  <button
-                    className="poster"
-                    aria-label={hero.title}
-                    onClick={() => modal("view", hero)}
-                  >
-                    <Cover w={hero} />
-                  </button>
-                )}
-              </div>
-            </section>
+              </section>
+            )}
             <div className="wrap home">
               {shelf(
                 "继续体验",
@@ -943,7 +900,7 @@ function App() {
                 </button>
               </div>
             </section>
-            <p>余映 Afterglow　1.5.0-dev.3　·　离线使用，记录仅保存在本地</p>
+            <p>余映 Afterglow　1.5.0-dev.4　·　离线使用，记录仅保存在本地</p>
           </div>
         )}
       </main>
@@ -972,6 +929,7 @@ function App() {
           {selected && mode === "view" && (
             <Detail
               w={selected}
+              highlight={entry?.id}
               entries={entries.get(selected.id) ?? []}
               busy={busy}
               edit={() => modal("edit")}

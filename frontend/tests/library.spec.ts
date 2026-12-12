@@ -452,13 +452,11 @@ test("offline cover tones, immersion and timeline", async ({ page: p }) => {
         ctx.fillRect(0, 0, 480, 300);
         return canvas.toDataURL().split(",")[1];
       }, color);
-      await p
-        .locator("dialog input[type=file]")
-        .setInputFiles({
-          name: "横图.png",
-          mimeType: "image/png",
-          buffer: Buffer.from(encoded, "base64"),
-        });
+      await p.locator("dialog input[type=file]").setInputFiles({
+        name: "横图.png",
+        mimeType: "image/png",
+        buffer: Buffer.from(encoded, "base64"),
+      });
       await expect(p.locator("dialog img")).toBeVisible();
     }
     await save(p);
@@ -532,4 +530,185 @@ test("offline cover tones, immersion and timeline", async ({ page: p }) => {
   await expect(p.locator("dialog")).toBeVisible();
   await p.keyboard.press("Escape");
   await expect(p.locator(".galleryInfo h2")).toHaveText(title);
+});
+
+test.describe("时光与回忆", () => {
+  test.use({ timezoneId: "Asia/Shanghai" });
+  async function memoriesFixture(p: Page) {
+    await p.clock.setFixedTime(new Date("2026-12-12T04:00:00Z"));
+    await open(p);
+    await expect(p.locator(".momentTabs")).toHaveCount(0);
+    await p.evaluate(async () => {
+      const db = await new Promise<IDBDatabase>((resolve) => {
+        const r = indexedDB.open("Afterglow-v1");
+        r.onsuccess = () => resolve(r.result);
+      });
+      const works = [
+        "星光",
+        "冬书",
+        "夜航",
+        "旧影",
+        "游戏一",
+        "游戏二",
+        "未知",
+        "将来",
+        "旧书",
+        "短夏",
+      ].map((title, i) => ({
+        id: crypto.randomUUID(),
+        title,
+        created: new Date(Date.UTC(2022, 2, i + 1)).toISOString(),
+        updated: "2026-12-12T00:00:00.000Z",
+        creator: "",
+        original: "",
+        year: "",
+        description: "",
+        tags: [],
+        cover: "",
+        type: [
+          "电影",
+          "书籍",
+          "电影",
+          "电影",
+          "游戏",
+          "游戏",
+          "动漫",
+          "电影",
+          "书籍",
+          "剧集",
+        ][i],
+        state: [4, 5, 8].includes(i) ? 0 : 2,
+        favorite: [0, 2, 3].includes(i),
+        deleted: i === 3,
+      }));
+      const entry = (
+        i: number,
+        date: string,
+        note = "",
+        score: number | null = null,
+      ) => ({
+        id: crypto.randomUUID(),
+        workId: works[i].id,
+        date,
+        note,
+        score,
+        created: "2025-01-01T00:00:00.000Z",
+      });
+      const entries = [
+        entry(0, "2026-12-12", "今天。", 9.5),
+        entry(0, "2025-12-12", "那年有风。第二句。", 0),
+        entry(1, "2026-06-15"),
+        entry(2, "2024-12-12"),
+        entry(3, "2023-12-12", "回收站。"),
+        entry(6, ""),
+        entry(7, "2027-12-12", "未来。"),
+        entry(9, "2026-06-16"),
+      ];
+      const tx = db.transaction("shelves", "readwrite");
+      tx.objectStore("shelves").put(
+        { works, entries, revision: 1, backup: "" },
+        "current",
+      );
+      await new Promise<void>((resolve, reject) => {
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+      db.close();
+    });
+    await p.reload();
+    await expect(p.locator(".momentTabs")).toBeVisible();
+  }
+  test("anniversary uses the recorded experience, exact 180 days, source and midnight", async ({
+    page: p,
+  }) => {
+    await memoriesFixture(p);
+    const hero = p.locator(".moments");
+    await click(p, "那年今日");
+    await expect(hero).toContainText("1 年前的今天");
+    await expect(hero).toContainText("那年有风。第二句。");
+    await expect(hero.locator(".rating")).toHaveText("0.0");
+    await expect(hero).not.toContainText("今天。");
+    await click(p, "查看详情");
+    await expect(p.locator("article[data-source]")).toContainText("2025-12-12");
+    await click(p, "关闭");
+    await click(p, "下一条");
+    await expect(hero.locator("h1")).toHaveText("夜航");
+    await click(p, "下一条");
+    await expect(hero.locator("h1")).toHaveText("星光");
+    await click(p, "尘封记忆");
+    await expect(hero.locator("h1")).toHaveText("夜航");
+    await click(p, "换一部");
+    await expect(hero.locator("h1")).toHaveText("冬书");
+    await expect(hero).toContainText("180 天");
+    await click(p, "重读");
+    await click(p, "今天");
+    await save(p);
+    await click(p, "关闭");
+    await expect(hero.locator("h1")).toHaveText("夜航");
+    await expect(hero.getByText("换一部")).toHaveCount(0);
+    await click(p, "每日拾句");
+    const line = await hero.locator("h1").innerText();
+    expect(["那年有风。", "今天。"]).toContain(line);
+    await click(p, "查看原文");
+    await expect(p.locator("article[data-source]")).toContainText(line);
+    await click(p, "关闭");
+    await p.reload();
+    await click(p, "每日拾句");
+    await expect(hero.locator("h1")).toHaveText(line);
+    await p.clock.setFixedTime(new Date("2026-12-12T16:00:01Z"));
+    await p.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect(hero.getByText("那年今日")).toHaveCount(0);
+    await expect(hero.locator("h1")).not.toHaveText(line);
+  });
+  test("filtered draws, no repeat, responsive layout, missing history", async ({
+    page: p,
+  }) => {
+    await open(p);
+    await add(p, "唯一作品", "电影");
+    await save(p);
+    await expect(p.locator(".momentTabs")).toHaveCount(0);
+    await expect(p.locator("h1")).toHaveText("唯一作品");
+    await memoriesFixture(p);
+    await p.context().setOffline(true);
+    await click(p, "随机邂逅");
+    const range = p.getByLabel("随机范围"),
+      type = p.getByLabel("随机作品类型"),
+      hero = p.locator(".hero");
+    await range.selectOption("想看 · 想读 · 想玩");
+    await type.selectOption("游戏");
+    const first = await hero.locator("h1").innerText();
+    expect(["游戏一", "游戏二"]).toContain(first);
+    await click(p, "换一部");
+    await expect(hero.locator("h1")).not.toHaveText(first);
+    await type.selectOption("书籍");
+    await expect(hero.locator("h1")).toHaveText("旧书");
+    await expect(hero.getByText("换一部")).toHaveCount(0);
+    await range.selectOption("我的收藏");
+    await expect(type).toHaveValue("");
+    await expect(hero).toContainText("2 部可选");
+    await expect(type.getByRole("option", { name: "游戏" })).toBeDisabled();
+    await range.selectOption("全部典藏");
+    await expect(hero).toContainText("9 部可选");
+    for (const [width, height] of [
+      [1366, 768],
+      [720, 540],
+      [390, 844],
+    ]) {
+      await p.setViewportSize({ width, height });
+      for (const name of ["那年今日", "尘封记忆", "每日拾句", "随机邂逅"]) {
+        await click(p, name);
+        await expect(
+          hero.getByRole("button", { name, exact: true }),
+        ).toHaveAttribute("aria-pressed", "true");
+        expect(
+          await hero.evaluate((el) =>
+            [...el.querySelectorAll("button, select")].every(
+              (e) => e.getBoundingClientRect().right <= innerWidth + 1,
+            ),
+          ),
+        ).toBe(true);
+      }
+      await snap(p, "memories-" + width);
+    }
+  });
 });

@@ -417,6 +417,7 @@ export function Editor({
 }
 export function Detail({
   w,
+  highlight,
   entries,
   edit,
   record,
@@ -425,6 +426,7 @@ export function Detail({
   busy,
 }: {
   w: Work;
+  highlight?: string;
   entries: Entry[];
   edit: () => void;
   record: (e?: Entry) => void;
@@ -435,6 +437,14 @@ export function Detail({
   const index = types.indexOf(w.type);
   const Icon = icons[index];
   const atmosphere = useAtmosphere(w.cover);
+  const source = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!highlight) return;
+    const frame = requestAnimationFrame(() =>
+      source.current?.scrollIntoView({ block: "nearest" }),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [highlight]);
   return (
     <div className={"feature tone" + index} style={atmosphere}>
       <div className="featureArt">
@@ -521,7 +531,11 @@ export function Detail({
               体验记录 <span>{entries.length}</span>
             </h3>
             {entries.map((e) => (
-              <article key={e.id}>
+              <article
+                key={e.id}
+                ref={e.id === highlight ? source : null}
+                data-source={e.id === highlight ? true : undefined}
+              >
                 <div className="eventHead">
                   {e.date ? (
                     <time dateTime={e.date}>{e.date}</time>
