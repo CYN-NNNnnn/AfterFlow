@@ -3,6 +3,7 @@ import { useEffect, useState, useRef, useMemo } from "react";
 import {
   House,
   LibraryBig,
+  TreeDeciduous,
   Settings,
   Plus,
   Search,
@@ -44,6 +45,7 @@ import { icons, Cover, Detail, Editor, Modal, Rating } from "./components";
 import "./style.css";
 import "./feature.css";
 import { Moments } from "./Moments";
+import { Yearbook } from "./Yearbook";
 import {
   Bookshelf,
   Gallery,
@@ -53,8 +55,8 @@ import {
 } from "./collection";
 
 const preview = !host && location.hostname.endsWith(".chatgpt.site");
-const pages = ["序厅", "典藏", "设置"];
-const tabs = [House, LibraryBig, Settings];
+const pages = ["序厅", "典藏", "年轮", "设置"];
+const tabs = [House, LibraryBig, TreeDeciduous, Settings];
 const clean = { type: "", state: "", tag: "", favorite: false, q: "" };
 type Mode = "add" | "view" | "edit" | "record" | "delete" | "restore" | "";
 function App() {
@@ -82,7 +84,8 @@ function App() {
     saving = useRef(false);
   const [reduced, reduce] = useState(localStorage.getItem("motion") === "off");
   const [expanded, expand] = useState(false);
-  const scroll = useRef([0, 0, 0]);
+  const [selectedYear, onYear] = useState("");
+  const scroll = useRef([0, 0, 0, 0]);
   const active = useMemo(
     () =>
       d.works
@@ -188,7 +191,14 @@ function App() {
   }
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (e.isComposing || busy || destination || !ready) return;
+      if (
+        e.isComposing ||
+        busy ||
+        destination ||
+        !ready ||
+        document.querySelector(".review[open]")
+      )
+        return;
       const k = e.key.toLowerCase();
       if (e.ctrlKey || e.metaKey) {
         if (k === "s" && mode) {
@@ -261,7 +271,7 @@ function App() {
         if (mode === "add") {
           filter(clean);
           order(0);
-          navigate(page === 2 ? 1 : page, true);
+          navigate(page >= 2 ? 1 : page, true);
           modal("");
         } else modal("view", w);
       },
@@ -654,7 +664,7 @@ function App() {
                     下载开发版
                   </a>
                 )}
-                <button className="link" onClick={() => navigate(2, true)}>
+                <button className="link" onClick={() => navigate(3, true)}>
                   <ShieldCheck />
                   数据与备份
                   <ChevronRight />
@@ -767,6 +777,15 @@ function App() {
           </div>
         )}
         {page === 2 && (
+          <Yearbook
+            active={active}
+            entries={entries}
+            selectedYear={selectedYear}
+            onYear={onYear}
+            open={(w, e) => modal("view", w, e)}
+          />
+        )}
+        {page === 3 && (
           <div className="wrap page settings">
             <h1>设置</h1>
             {preview && (
@@ -900,7 +919,7 @@ function App() {
                 </button>
               </div>
             </section>
-            <p>余映 Afterglow　1.5.0-dev.4　·　离线使用，记录仅保存在本地</p>
+            <p>余映 Afterglow　1.5.0-dev.5　·　离线使用，记录仅保存在本地</p>
           </div>
         )}
       </main>

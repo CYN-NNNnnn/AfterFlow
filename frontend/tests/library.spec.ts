@@ -712,3 +712,159 @@ test.describe("时光与回忆", () => {
     }
   });
 });
+
+test.describe("年轮", () => {
+  test.use({ timezoneId: "Asia/Shanghai" });
+  async function fixture(p: Page) {
+    await p.clock.setFixedTime(new Date("2026-12-12T04:00:00Z"));
+    await open(p);
+    await p.evaluate(async () => {
+      const db = await new Promise<IDBDatabase>((resolve) => {
+        const r = indexedDB.open("Afterglow-v1");
+        r.onsuccess = () => resolve(r.result);
+      });
+      const works = ["冬日", "雪国", "旧片", "明天", "未知"].map(
+        (title, i) => ({
+          id: crypto.randomUUID(),
+          title,
+          created: "2023-02-02T00:00:00.000Z",
+          updated: "2026-12-12T00:00:00.000Z",
+          creator: i === 1 ? "川端康成" : "导演甲",
+          original: "",
+          year: "",
+          description: "",
+          tags: ["冬天"],
+          cover: "",
+          type: i === 1 ? "书籍" : "电影",
+          state: i === 3 ? 0 : 2,
+          favorite: i === 0 || i === 2,
+          deleted: i === 2,
+        }),
+      );
+      const row = (
+        i: number,
+        date: string,
+        note: string,
+        score: number | null = null,
+      ) => ({
+        id: crypto.randomUUID(),
+        workId: works[i].id,
+        date,
+        note,
+        score,
+        created: "2024-02-02T00:00:00.000Z",
+      });
+      const entries = [
+        row(0, "2024-02-29", "闰日初看。", 0),
+        row(0, "2024-04-30", "再看。", 9),
+        row(1, "2024-02-29", "雪夜读完。"),
+        row(1, "2025-01-01", "", 10),
+        row(2, "2024-02-29", "已删除。", 10),
+        row(3, "2027-04-01", "未发生。", 10),
+        row(4, "", "没有日期。", 10),
+      ];
+      const tx = db.transaction("shelves", "readwrite");
+      tx.objectStore("shelves").put(
+        { works, entries, revision: 1, backup: "" },
+        "current",
+      );
+      await new Promise<void>((resolve, reject) => {
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+      db.close();
+    });
+    await p.reload();
+    await nav(p, "年轮");
+    await expect(p.getByLabel("选择年份")).toHaveValue("2025");
+    await p.context().setOffline(true);
+  }
+  test("库与年度分离，闰日、重温、零分及记录定位", async ({ page: p }) => {
+    await fixture(p);
+    await expect(p.locator(".yrTotals b")).toHaveText(["4", "6", "1", "75%"]);
+    await expect(p.locator(".yrTotals + p")).toContainText(
+      "1 次未填日期、1 次日期在未来",
+    );
+    await p.getByLabel("选择年份").selectOption("2024");
+    await expect(p.locator(".yrCopy p")).toContainText(
+      "2 个日子里，你与 2 部作品相遇，留下了 3 次体验",
+    );
+    await expect(p.locator(".heatSlot")).toHaveCount(366);
+    const day = btn(p, "2024-02-29 · 2 次体验");
+    await day.hover();
+    await expect(p.locator(".heatHint")).toContainText("雪国");
+    await day.click();
+    await expect(p.locator(".dayList button")).toHaveCount(2);
+    await p.locator(".dayList button").filter({ hasText: "闰日初看" }).click();
+    await expect(p.locator("article[data-source]")).toContainText("0.0");
+    await click(p, "关闭");
+    await expect(p.locator(".profileStats")).toContainText("平均 4.5");
+    await expect(p.locator(".creators")).toContainText("川端康成");
+    await expect(p.locator(".yearbook")).not.toContainText("已删除");
+    await expect(p.locator(".trendBar")).toHaveCount(12);
+    await click(p, "按年");
+    await expect(p.locator(".trendBar")).toHaveCount(2);
+    await expect(p.locator(".trendBar b")).toHaveText(["4.5", "10.0"]);
+    await p.getByLabel("趋势作品类型").selectOption("书籍");
+    await expect(p.locator(".trendBar b")).toHaveText(["—", "10.0"]);
+    await click(p, "按月");
+    await expect(
+      p.locator(".trendBar").nth(1).locator("span").first(),
+    ).toHaveText("1");
+    await p.locator(".rankRow").first().click();
+    await expect(p.locator("article[data-source]")).toContainText("再看。");
+    await click(p, "关闭");
+    await p.getByLabel("选择年份").selectOption("2026");
+    await expect(p.locator(".yrCopy")).toContainText("还没有");
+    await expect(btn(p, "翻阅年度回顾")).toHaveCount(0);
+    await nav(p, "序厅");
+    await click(p, "数据与备份");
+    await expect(p.locator(".settings")).toBeVisible();
+  });
+  test("空库、年度回顾翻页、条件章节及窄窗口", async ({ page: p }) => {
+    await open(p);
+    await nav(p, "年轮");
+    await expect(p.locator(".yrTotals b")).toHaveText(["0", "0", "0", "—"]);
+    await expect(btn(p, "翻阅年度回顾")).toHaveCount(0);
+    await fixture(p);
+    await click(p, "翻阅年度回顾");
+    await expect(
+      p.getByRole("dialog", { name: "2025 年度回顾" }),
+    ).toBeVisible();
+    await expect(btn(p, "翻到拾句")).toHaveCount(0);
+    await expect(btn(p, "翻到珍藏")).toHaveCount(0);
+    await click(p, "翻到重逢");
+    await expect(p.locator(".chapterText")).toContainText("雪国");
+    await p.keyboard.press("ArrowRight");
+    await expect(p.locator(".chapterText")).toContainText("10.0 分");
+    await p.keyboard.press("Control+n");
+    await expect(p.locator("dialog")).toHaveCount(1);
+    await p.keyboard.press("Escape");
+    await p.getByLabel("选择年份").selectOption("2024");
+    for (const [width, height] of [
+      [1366, 768],
+      [1024, 720],
+      [720, 540],
+      [390, 844],
+    ]) {
+      await p.setViewportSize({ width, height });
+      expect(
+        await p.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(width);
+      await snap(p, "year-" + width);
+      await click(p, "翻阅年度回顾");
+      await click(p, "翻到拾句");
+      await expect(p.locator(".reviewQuote")).toHaveText("再看。");
+      await expect(p.locator(".reviewCanvas")).not.toContainText("已删除");
+      expect(
+        await p
+          .locator(".reviewCanvas")
+          .evaluate((el) => el.scrollWidth - el.clientWidth),
+      ).toBe(0);
+      await click(p, "下一页");
+      await click(p, "重新翻阅");
+      await expect(p.locator(".yearNumber")).toHaveText("2024");
+      await click(p, "关闭年度回顾");
+    }
+  });
+});
