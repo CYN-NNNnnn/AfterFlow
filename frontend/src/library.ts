@@ -175,7 +175,7 @@ export async function save(d: Library, restore = false) {
           t.abort();
           return;
         }
-        if (restore && r.result) s.put(r.result, "previous");
+        if (restore) s.put(r.result ?? empty(), "previous");
         s.put(next, "current");
       };
       t.oncomplete = () => resolve();

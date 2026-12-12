@@ -703,7 +703,7 @@ function App() {
               <h2>数据与备份</h2>
               <p>数据目录　{directory}</p>
               <p>
-                最近备份　
+                最近备份{"　"}
                 {d.backup
                   ? new Date(d.backup).toLocaleString("zh-CN")
                   : "尚未备份"}
@@ -783,7 +783,7 @@ function App() {
                 </button>
               </div>
             </section>
-            <p>余映 Afterglow　1.0.0-dev.1　·　离线使用，记录仅保存在本地</p>
+            <p>余映 Afterglow　1.0.0-dev.2　·　离线使用，记录仅保存在本地</p>
           </div>
         )}
       </main>

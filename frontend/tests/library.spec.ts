@@ -156,6 +156,14 @@ test("雪国 · restart, search, repeat, edit, portable ZIP and CSV", async ({
     await expect(p.locator("h1")).toHaveText("雪国");
     await nav(p, "设置");
   }
+  // Restoring into a never-written library must also be reversible.
+  await click(p, "找回恢复前的副本");
+  await expect(p.locator("dialog")).toContainText("0 部作品");
+  await click(p, "确认替换并恢复");
+  await expect(btn(p, "添加第一部作品")).toBeVisible();
+  await p.reload();
+  await expect(p.locator(".item")).toHaveCount(0);
+  await expect(btn(p, "添加第一部作品")).toBeVisible();
   await other.close();
 });
 test("six types offline, validation, keyboard, recovery and duplicate", async ({

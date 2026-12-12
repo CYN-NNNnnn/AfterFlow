@@ -1,10 +1,10 @@
 {
   "name": "afterglow",
-  "version": "1.0.0-dev.1",
+  "version": "1.0.0-dev.2",
   "description": "",
   "scripts": {
     "test": "playwright test",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build --emptyOutDir",
     "dev": "vite",
     "preview": "vite preview"
   },

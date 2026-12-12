@@ -1,17 +1,17 @@
-# 余映 Afterglow · 1.0.0-dev.1
+# 余映 Afterglow · 1.0.0-dev.2
 
 面向 Windows 11 x64 的私人作品库。无需注册，首次启动为空库。电影、剧集、动漫、纪录片、书籍与游戏共用检索和备份，每次体验可以独立编辑。
 
-**这是未签名的开发版。** 已在 Linux 交叉构建 Windows 程序和安装包，尚未在 Windows 11 上安装和运行。建议先用测试记录体验，重要资料请另留副本。验收范围见 docs/TESTS.md。
+**这是未签名的开发版。** 已在 Windows 11 x64 构建、运行，并通过隔离安装、升级、卸载和重装检查。测试使用独立安装标识及测试库。系统级断网、跨屏缩放等边界见 [验收记录](docs/TESTS.md)。重要资料请另留副本。
 
 ## 在 Windows 11 试用
 
-1. 解压 Afterglow-Windows-x64.zip。可用 PowerShell 的 `Get-FileHash .\Afterglow-Setup-x64.exe` 与下载页核对。仅运行确认来源可信的文件，遵守本机安全策略。
+1. 使用本地构建的 `release\Afterglow-Setup-x64.exe`。已有典藏时，先在原版设置中做完整备份。安装包与直接运行的 `release\Afterglow.exe` 默认共用当前用户的典藏。
 2. 需要 Microsoft Edge WebView2 Evergreen Runtime，标准 Windows 11 通常已经具备。缺少时请先通过微软官方渠道安装，新机离线时请提前准备好运行时。
 3. 完全退出已有版本，再运行 Afterglow-Setup-x64.exe。预期按当前用户安装到 `%LOCALAPPDATA%\Programs\Afterglow`，从开始菜单或桌面打开「余映 Afterglow」。界面资源随程序内置，无需运行开发服务器。
 4. 从「添加第一部作品」开始。输入名称，选择类型，再选择状态。标记完成时可填实际日期、0 至 10 分的评分和短评。日期留空表示未知。进入详情后用「重读」等入口新增体验，「编辑体验」仅改选中的一条。
 5. Ctrl+K 聚焦搜索，Ctrl+N 新增，Ctrl+S 提交表单，Esc 关闭弹窗。浏览器可能保留部分快捷键，可使用界面按钮。
-6. 退出后在 Windows「设置 → 应用 → 已安装的应用」卸载。脚本只清理程序和快捷方式，保留数据目录。卸载与重装效果待 Windows 实测。
+6. 退出后在 Windows「设置 → 应用 → 已安装的应用」卸载。卸载时清理程序、快捷方式和卸载注册项，保留数据目录。
 
 ## 数据与迁移
 
@@ -23,7 +23,18 @@
 
 使用 Node.js 24、npm 11、Go 1.24.6 或兼容版本、NSIS 3.11 Unicode，确保 PATH 中有 npm、go、makensis。也可用 MAKENSIS 指定可执行文件。第一次构建需要联网获取依赖。仓库不需要密钥或环境配置文件。
 
-在根目录运行 `node build/windows.mjs`。它会安装前端锁定依赖，检查类型、构建界面、执行 Go 测试、生成图标与 DPI 资源、交叉编译 Windows x64 程序并写入 NSIS 安装包。输出在 release/。也适用于有 NSIS 的 Linux 构建机。未在 Windows 主机上验证构建命令。
+在根目录运行 `node build/windows.mjs`。它会安装前端锁定依赖，检查类型、构建界面、执行 Go 测试、生成图标与 DPI 资源、编译 Windows x64 程序并写入 NSIS 安装包。输出在 release/。也适用于有 NSIS 的 Linux 构建机。
+
+本次接续的 Windows 工作区已在 `.local\tools` 下准备 Go 和 NSIS。打开 PowerShell，在项目根目录执行以下命令。新检出的源码使用系统 PATH 中的工具，可跳过前两行。浏览器路径按本机 Chrome 设置。
+
+```powershell
+$toolsDir = (Resolve-Path .local\tools).Path
+$env:Path = "$toolsDir\go\bin;$toolsDir\nsis;$env:Path"
+$env:CHROMIUM = 'C:\Program Files\Google\Chrome\Application\chrome.exe'
+node build/windows.mjs
+go test -count=1 -buildvcs=false -v ./internal/...
+npm.cmd --prefix frontend test
+```
 
 单独开发界面时执行以下命令。浏览器开发模式使用 IndexedDB。
 

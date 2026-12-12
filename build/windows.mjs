@@ -4,8 +4,12 @@ import { fileURLToPath } from "node:url";
 process.chdir(fileURLToPath(new URL("../", import.meta.url)));
 const run = (cmd, args, options = {}) =>
   execFileSync(cmd, args, { stdio: "inherit", ...options });
-const npm = (args) =>
-  run("npm", args, { cwd: "frontend", shell: process.platform === "win32" });
+const windows = process.platform === "win32";
+function npm(args) {
+  const options = { cwd: "frontend" };
+  if (windows) run("cmd.exe", ["/d", "/c", "npm.cmd", ...args], options);
+  else run("npm", args, options);
+}
 mkdirSync("release", { recursive: true });
 npm(["ci"]);
 npm(["run", "build"]);
@@ -39,4 +43,8 @@ run(
     env: { ...process.env, GOOS: "windows", GOARCH: "amd64", CGO_ENABLED: "0" },
   },
 );
-run(process.env.MAKENSIS || "makensis", ["build/installer.nsi"]);
+run(process.env.MAKENSIS || "makensis", [
+  windows ? "/INPUTCHARSET" : "-INPUTCHARSET",
+  "UTF8",
+  "build/installer.nsi",
+]);

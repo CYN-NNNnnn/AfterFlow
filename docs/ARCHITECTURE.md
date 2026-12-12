@@ -23,3 +23,7 @@ ZIP 采用不压缩存储，最大 256 MiB。manifest.json 存储 format=Aftergl
 ## 视觉素材
 
 atrium.png 和 shelves.png 为本项目通过 OpenAI 图像生成工具创作的放映机书房及六幅分类场景，无外部电影海报。mark.svg 是自绘日落标志，afterglow.ico 由它转换。界面使用系统字体及 Lucide 图标。测试用例只写入临时数据库，测试截图中的作品、文字和封面不会预置到用户库。
+
+## dev.2 的兼容性
+
+dev.1 与 dev.2 共用 SQLite user_version=1 和备份格式 v1。浏览器在首次恢复前若尚无 current 键，会在同一事务把空库写入 previous。用户选择“找回恢复前的副本”后可以回到首次启动状态。桌面仍使用 SQLite 快照。

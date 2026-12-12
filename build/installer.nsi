@@ -25,7 +25,7 @@ Section
  CreateShortcut "$DESKTOP\余映 Afterglow.lnk" "$INSTDIR\Afterglow.exe"
  WriteRegStr HKCU "${KEY}" "DisplayName" "余映 Afterglow"
  WriteRegStr HKCU "${KEY}" "DisplayIcon" "$INSTDIR\Afterglow.exe"
- WriteRegStr HKCU "${KEY}" "DisplayVersion" "1.0.0-dev.1"
+ WriteRegStr HKCU "${KEY}" "DisplayVersion" "1.0.0-dev.2"
  WriteRegStr HKCU "${KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
 SectionEnd
 Section "Uninstall"

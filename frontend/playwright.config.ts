@@ -1,4 +1,10 @@
 import { defineConfig } from "@playwright/test";
+
+// Probe Vite directly even when the developer uses an HTTP proxy.
+process.env.NO_PROXY = [process.env.NO_PROXY, "127.0.0.1", "localhost"]
+  .filter(Boolean)
+  .join(",");
+
 export default defineConfig({
   testDir: "tests",
   workers: 1,
