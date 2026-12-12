@@ -1,0 +1,30 @@
+{
+  "name": "afterglow",
+  "version": "1.0.0-dev.1",
+  "description": "",
+  "scripts": {
+    "test": "playwright test",
+    "build": "tsc --noEmit && vite build",
+    "dev": "vite",
+    "preview": "vite preview"
+  },
+  "keywords": [],
+  "author": "",
+  "type": "module",
+  "dependencies": {
+    "fflate": "0.8.2",
+    "lucide-react": "0.577.0",
+    "react": "19.2.4",
+    "react-dom": "19.2.4",
+    "zod": "4.3.6"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.58.2",
+    "@types/node": "^24.19.5",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "prettier": "^3.7.4",
+    "typescript": "5.9.3",
+    "vite": "7.3.2"
+  }
+}

@@ -1,0 +1,208 @@
+package library
+
+import (
+	"database/sql"
+	"errors"
+	_ "modernc.org/sqlite"
+	"os"
+	"path/filepath"
+	"sync"
+	"time"
+)
+
+type Work struct {
+	ID          string   `json:"id"`
+	Title       string   `json:"title"`
+	Original    string   `json:"original"`
+	Creator     string   `json:"creator"`
+	Year        string   `json:"year"`
+	Type        string   `json:"type"`
+	State       int      `json:"state"`
+	Tags        []string `json:"tags"`
+	Description string   `json:"description"`
+	Cover       string   `json:"cover"`
+	Created     string   `json:"created"`
+	Updated     string   `json:"updated"`
+	Favorite    bool     `json:"favorite"`
+	Deleted     bool     `json:"deleted"`
+}
+type Entry struct {
+	ID      string   `json:"id"`
+	WorkID  string   `json:"workId"`
+	Date    string   `json:"date"`
+	Created string   `json:"created"`
+	Note    string   `json:"note"`
+	Score   *float64 `json:"score"`
+}
+type Data struct {
+	Works    []Work  `json:"works"`
+	Entries  []Entry `json:"entries"`
+	Backup   string  `json:"backup"`
+	Revision int     `json:"revision"`
+}
+type Store struct {
+	db  *sql.DB
+	dir string
+	mu  sync.Mutex
+}
+
+const initial = `BEGIN;
+CREATE TABLE meta(revision INTEGER NOT NULL, backup TEXT NOT NULL);
+INSERT INTO meta VALUES(0,'');
+CREATE TABLE works(id TEXT PRIMARY KEY,title TEXT NOT NULL CHECK(length(trim(title))>0), original TEXT,creator TEXT,year TEXT,kind TEXT,state INTEGER CHECK(state BETWEEN 0 AND 3),description TEXT,created TEXT, updated TEXT, favorite INTEGER,deleted INTEGER);
+CREATE TABLE covers(work_id TEXT PRIMARY KEY REFERENCES works ON DELETE CASCADE, image TEXT NOT NULL);
+CREATE TABLE tags(work_id TEXT REFERENCES works ON DELETE CASCADE, tag TEXT,PRIMARY KEY(work_id,tag));
+CREATE TABLE entries(id TEXT PRIMARY KEY,work_id TEXT NOT NULL REFERENCES works ON DELETE CASCADE,day TEXT,created TEXT,note TEXT,score REAL CHECK(score BETWEEN 0 AND 10 AND round(score,1)=score));
+PRAGMA user_version=1;
+COMMIT;`
+
+func Open(dir string) (*Store, error) {
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		return nil, err
+	}
+	return openFile(filepath.Join(dir, "library.sqlite"), true)
+}
+func openFile(p string, create bool) (*Store, error) {
+	_, statErr := os.Stat(p)
+	db, err := sql.Open("sqlite", p+"?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)")
+	if err != nil {
+		return nil, err
+	}
+	db.SetMaxOpenConns(1)
+	var v int
+	err = db.QueryRow("PRAGMA user_version").Scan(&v)
+	if err == nil {
+		switch {
+		case v == 0 && create && os.IsNotExist(statErr):
+			_, err = db.Exec(initial)
+		case v != 1:
+			err = errors.New("不支持的数据版本，原库未改动")
+		}
+	}
+	if err != nil {
+		db.Close()
+		return nil, err
+	}
+	return &Store{db: db, dir: filepath.Dir(p)}, nil
+}
+func (s *Store) Close() { s.db.Close() }
+func (s *Store) Previous() (Data, error) {
+	paths, err := filepath.Glob(filepath.Join(s.dir, "before-*.sqlite"))
+	if err != nil || len(paths) == 0 {
+		return Data{}, errors.New("没有副本")
+	}
+	old, err := openFile(paths[len(paths)-1], false)
+	if err != nil {
+		return Data{}, err
+	}
+	defer old.Close()
+	return old.Load()
+}
+func (s *Store) Load() (Data, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	d := Data{Works: []Work{}, Entries: []Entry{}}
+	tx, err := s.db.Begin()
+	if err != nil {
+		return d, err
+	}
+	defer tx.Rollback()
+	if err = tx.QueryRow("SELECT revision,backup FROM meta").Scan(&d.Revision, &d.Backup); err != nil {
+		return d, err
+	}
+	index := map[string]int{}
+	rows, err := tx.Query("SELECT works.*,coalesce(image,'') FROM works LEFT JOIN covers ON works.id=covers.work_id ORDER BY works.rowid")
+	if err != nil {
+		return d, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		w := Work{Tags: []string{}}
+		if err = rows.Scan(&w.ID, &w.Title, &w.Original, &w.Creator, &w.Year, &w.Type, &w.State, &w.Description, &w.Created, &w.Updated, &w.Favorite, &w.Deleted, &w.Cover); err != nil {
+			return d, err
+		}
+		index[w.ID] = len(d.Works)
+		d.Works = append(d.Works, w)
+	}
+	if err = rows.Err(); err != nil {
+		return d, err
+	}
+	rows, err = tx.Query("SELECT work_id,tag FROM tags ORDER BY rowid")
+	if err != nil {
+		return d, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var key, tag string
+		if err = rows.Scan(&key, &tag); err != nil {
+			return d, err
+		}
+		i, ok := index[key]
+		if !ok {
+			return d, errors.New("孤立标签")
+		}
+		d.Works[i].Tags = append(d.Works[i].Tags, tag)
+	}
+	if err = rows.Err(); err != nil {
+		return d, err
+	}
+	rows, err = tx.Query("SELECT * FROM entries ORDER BY rowid")
+	if err != nil {
+		return d, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var e Entry
+		if err = rows.Scan(&e.ID, &e.WorkID, &e.Date, &e.Created, &e.Note, &e.Score); err != nil {
+			return d, err
+		}
+		d.Entries = append(d.Entries, e)
+	}
+	return d, rows.Err()
+}
+func (s *Store) Save(d Data, restore bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if restore {
+		p := filepath.Join(s.dir, "before-"+time.Now().UTC().Format("20060102-150405.000000000")+".sqlite")
+		if _, err := s.db.Exec("VACUUM INTO ?", p); err != nil {
+			return err
+		}
+	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	res, err := tx.Exec("UPDATE meta SET revision=?,backup=? WHERE revision=?", d.Revision, d.Backup, d.Revision-1)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n != 1 {
+		return errors.New("版本冲突")
+	}
+	if _, err = tx.Exec("DELETE FROM works"); err != nil {
+		return err
+	}
+	for _, w := range d.Works {
+		if _, err = tx.Exec("INSERT INTO works VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", w.ID, w.Title, w.Original, w.Creator, w.Year, w.Type, w.State, w.Description, w.Created, w.Updated, w.Favorite, w.Deleted); err != nil {
+			return err
+		}
+		for _, t := range w.Tags {
+			if _, err = tx.Exec("INSERT INTO tags VALUES(?,?)", w.ID, t); err != nil {
+				return err
+			}
+		}
+		if w.Cover != "" {
+			if _, err = tx.Exec("INSERT INTO covers VALUES(?,?)", w.ID, w.Cover); err != nil {
+				return err
+			}
+		}
+	}
+	for _, e := range d.Entries {
+		if _, err = tx.Exec("INSERT INTO entries VALUES(?,?,?,?,?,?)", e.ID, e.WorkID, e.Date, e.Created, e.Note, e.Score); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}

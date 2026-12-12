@@ -1,0 +1,333 @@
+import { test, expect, chromium, type Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { unzipSync, zipSync, strToU8, strFromU8 } from "fflate";
+const btn = (p: Page, name: string) =>
+  p.getByRole("button", { name, exact: true }).first();
+const click = (p: Page, name: string) => btn(p, name).click();
+const nav = (p: Page, name: string) => p.locator("nav").getByText(name).click();
+const file = (p: Page) => p.locator("#root > div > input[type=file]");
+const save = async (p: Page) => {
+  await click(p, "保存");
+  await expect(
+    p.getByRole("button", { name: "保存", exact: true }),
+  ).toHaveCount(0);
+};
+const open = async (p: Page) => {
+  await p.goto("http://127.0.0.1:4173", { waitUntil: "networkidle" });
+  await expect(p.locator("header")).toBeVisible();
+};
+const add = async (p: Page, title: string, type: string) => {
+  await click(p, "添加作品");
+  await p.getByLabel("作品名称").fill(title);
+  await p.getByLabel("作品类型").selectOption(type);
+};
+async function snap(p: Page, key: string) {
+  if (process.env.SHOTS) {
+    await p.waitForTimeout(300);
+    await p.screenshot({ path: process.env.SHOTS + "/" + key + ".png" });
+  }
+}
+test("雪国 · restart, search, repeat, edit, portable ZIP and CSV", async ({
+  browser,
+}, info) => {
+  const launch = () =>
+    chromium.launchPersistentContext(info.outputPath("profile"), {
+      executablePath: process.env.CHROMIUM,
+      viewport: { width: 1366, height: 768 },
+      locale: "zh-CN",
+    });
+  let context = await launch(),
+    p = await context.newPage();
+  await open(p);
+  await expect(btn(p, "添加第一部作品")).toBeVisible();
+  await snap(p, "home");
+  await p.setViewportSize({ width: 1920, height: 1080 });
+  await snap(p, "wide");
+  await p.setViewportSize({ width: 1366, height: 768 });
+  await click(p, "添加第一部作品");
+  await expect(p.getByLabel("作品名称")).toBeFocused();
+  await p.getByLabel("作品名称").fill("雪国");
+  await p.getByLabel("作品类型").selectOption("书籍");
+  await p.getByLabel("作者").fill("川端康成");
+  await p.locator("dialog input[type=file]").setInputFiles("public/atrium.png");
+  await expect(p.locator("dialog img")).toBeVisible();
+  await click(p, "读过");
+  await p.getByLabel("个人评分").fill("8.5");
+  await p.getByLabel("短评").fill("初读，漫长的雪夜。");
+  await p.getByPlaceholder("以逗号", { exact: false }).fill("孤独，冬日");
+  await p.locator("summary").click();
+  await p.getByLabel("原名", { exact: true }).fill("Yukiguni");
+  await p.keyboard.press("Control+s");
+  await expect(p.locator("h1")).toHaveText("雪国");
+  await context.close();
+  context = await launch();
+  p = await context.newPage();
+  await open(p);
+  await p.keyboard.press("Control+k");
+  const q = p.getByLabel("搜索作品");
+  await expect(q).toBeFocused();
+  await q.fill("川端");
+  await expect(p.locator(".item")).toHaveCount(1);
+  await p.locator(".item").click();
+  await click(p, "重读");
+  await p.getByLabel("个人评分").fill("9.0");
+  await p.getByLabel("短评").fill("重读，记得窗上的倒影。");
+  await click(p, "今天");
+  await save(p);
+  await expect(p.locator("article")).toHaveCount(2);
+  await expect(p.locator("article").first()).toContainText("9.0");
+  await p.locator("article").last().getByText("编辑体验").click();
+  await p.getByLabel("短评").fill("初读，漫长而安静的雪夜。");
+  await save(p);
+  await expect(p.locator("article").first()).toContainText("重读，记得");
+  await click(p, "收藏");
+  await expect(btn(p, "已收藏")).toBeVisible();
+  await snap(p, "history");
+  await p.keyboard.press("Escape");
+  for (const s of ["雪", "yuki", "孤独", "川端"]) {
+    await q.fill(s);
+    await expect(p.locator(".item")).toHaveCount(1);
+  }
+  await p.getByLabel("按类型筛选").selectOption("书籍");
+  await p.getByLabel("按状态筛选").selectOption("2");
+  await p.getByLabel("按标签筛选").selectOption("孤独");
+  await click(p, "只看收藏");
+  await expect(p.locator(".item")).toHaveCount(1);
+  await q.fill("别的");
+  await expect(p.locator(".empty")).toBeVisible();
+  await click(p, "清空条件");
+  await nav(p, "设置");
+  const exportFile = async (name: string) => {
+    const job = p.waitForEvent("download");
+    await click(p, name);
+    const dl = await job;
+    return readFileSync(await dl.path());
+  };
+  const data = await exportFile("完整备份");
+  const csv = (await exportFile("导出 CSV")).toString();
+  expect(csv.charCodeAt(0)).toBe(65279);
+  expect(csv).toContain("川端康成");
+  expect(csv).toContain("重读，记得");
+  await context.close();
+  const other = await browser.newContext();
+  p = await other.newPage();
+  await open(p);
+  await file(p).setInputFiles({
+    name: "a.zip",
+    mimeType: "application/zip",
+    buffer: data,
+  });
+  await expect(p.locator("dialog")).toContainText(
+    "1 部作品（含回收站 0 部）、2 条体验、1 张封面",
+  );
+  await click(p, "确认替换并恢复");
+  await expect(p.locator("h1")).toHaveText("雪国");
+  await click(p, "查看详情");
+  await expect(p.locator("article")).toHaveCount(2);
+  await expect(p.locator("article").last()).toContainText("8.5");
+  await expect(p.locator("article").last()).toContainText("漫长而安静");
+  await expect(p.locator(".tags")).toContainText("孤独");
+  expect(
+    await p
+      .locator("dialog img")
+      .evaluate((i: HTMLImageElement) => i.naturalWidth),
+  ).toBe(1200);
+  await p.keyboard.press("Escape");
+  await nav(p, "设置");
+  const corrupt = unzipSync(data);
+  corrupt["library.json"][4] ^= 1;
+  const future = unzipSync(data);
+  future["manifest.json"] = strToU8(
+    JSON.stringify({
+      ...JSON.parse(strFromU8(future["manifest.json"])),
+      version: 9,
+    }),
+  );
+  const unsafe = unzipSync(data);
+  unsafe["../bad"] = strToU8("bad");
+  for (const archive of [corrupt, future, unsafe]) {
+    await file(p).setInputFiles({
+      name: "bad.zip",
+      mimeType: "application/zip",
+      buffer: Buffer.from(zipSync(archive, { level: 0 })),
+    });
+    await expect(p.getByRole("status")).toContainText("无法恢复");
+    await p.reload();
+    await expect(p.locator("h1")).toHaveText("雪国");
+    await nav(p, "设置");
+  }
+  await other.close();
+});
+test("six types offline, validation, keyboard, recovery and duplicate", async ({
+  page: p,
+  context,
+}) => {
+  await open(p);
+  await context.setOffline(true);
+  await p.keyboard.press("Control+n");
+  await click(p, "保存");
+  await expect(p.getByRole("alert")).toContainText("名称");
+  await p.keyboard.press("Escape");
+  for (const type of ["电影", "剧集", "动漫", "纪录片", "书籍", "游戏"]) {
+    await add(p, type + "作品", type);
+    await p.locator(".switches button").nth(2).click();
+    await p.getByLabel("个人评分").fill("11");
+    await click(p, "保存");
+    await expect(p.getByRole("alert")).toContainText("0 到 10");
+    await p.getByLabel("个人评分").fill("0");
+    await save(p);
+    await click(p, "查看详情");
+    await expect(p.locator("article")).toContainText("0.0");
+    await expect(p.locator("article")).toContainText("日期未知");
+    await click(p, "编辑资料");
+    await p.getByLabel("作品名称").fill("我的" + type);
+    await save(p);
+    await click(p, "收藏");
+    await expect(btn(p, "已收藏")).toBeVisible();
+    await p.keyboard.press("Escape");
+  }
+  await nav(p, "典藏");
+  await expect(p.locator(".item")).toHaveCount(6);
+  await add(p, "我的书籍", "书籍");
+  await click(p, "保留同名作品");
+  await expect(p.locator(".item")).toHaveCount(7);
+  await p.locator(".item").last().click();
+  await click(p, "移入回收站");
+  await click(p, "确认移入");
+  await expect(p.locator(".item")).toHaveCount(6);
+  await nav(p, "设置");
+  await click(p, "恢复作品");
+  await nav(p, "典藏");
+  await click(p, "紧凑列表");
+  await expect(p.locator(".list .item")).toHaveCount(7);
+  await p.locator(".item").last().click();
+  await expect(p.locator("article")).toHaveCount(1);
+  await p.keyboard.press("Escape");
+  await add(p, "写入失败留存", "动漫");
+  await p.evaluate(() => {
+    IDBObjectStore.prototype.put = () => {
+      throw new Error("simulated write failure");
+    };
+  });
+  await click(p, "保存");
+  await expect(p.getByRole("alert")).toContainText("保存失败");
+  await expect(p.getByLabel("作品名称")).toHaveValue("写入失败留存");
+});
+test("long titles, keyboard and scroll", async ({ page: p }) => {
+  await open(p);
+  for (const [width, height] of [
+    [1920, 1080],
+    [1366, 768],
+    [1093, 614],
+    [720, 540],
+    [390, 844],
+  ]) {
+    await p.setViewportSize({ width, height });
+    await add(p, "很长的标题".repeat(32), "电影");
+    await click(p, "看过");
+    const box = await btn(p, "保存").boundingBox();
+    expect(box!.y + box!.height).toBeLessThan(height);
+    await save(p);
+    expect(
+      await p.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width);
+    await click(p, "查看详情");
+    await p.keyboard.press("Escape");
+    await p.keyboard.press("Control+n");
+    await expect(p.getByLabel("作品名称")).toBeFocused();
+    await p.keyboard.press("Escape");
+    await nav(p, "典藏");
+    await p.locator(".item").first().click();
+    await click(p, "移入回收站");
+    await click(p, "确认移入");
+    await nav(p, "序厅");
+  }
+});
+test("gallery, status sorting, scroll and recovery snapshot", async ({
+  page: p,
+}) => {
+  await open(p);
+  await p.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve) => {
+      const req = indexedDB.open("Afterglow-v1");
+      req.onsuccess = () => resolve(req.result);
+    });
+    const titles = [
+      "冬日来信",
+      "晚风过境",
+      "夏天的回声",
+      "群山之上",
+      "夜航日记",
+      "雾中城堡",
+    ];
+    const types = ["电影", "剧集", "动漫", "纪录片", "书籍", "游戏"];
+    const works = Array.from({ length: 30 }, (_, i) => {
+      const index = i % 6,
+        created = new Date(Date.UTC(2025, 11, 30 - i)).toISOString();
+      return {
+        title: titles[index] + (i > 5 ? " " + (Math.floor(i / 6) + 1) : ""),
+        type: types[index],
+        id: crypto.randomUUID(),
+        created,
+        updated: created,
+        tags: ["示例"],
+        state: i < 6 ? 1 : i % 4,
+        favorite: i % 4 === 0,
+        original: "",
+        creator: "",
+        year: "2025",
+        description: "",
+        deleted: false,
+        cover: "",
+      };
+    });
+    const entries = works
+      .filter((w) => w.state === 2)
+      .map((w) => ({
+        workId: w.id,
+        id: crypto.randomUUID(),
+        created: w.created,
+        date: w.created.slice(0, 10),
+        score: 8.5,
+        note: "在冬天的尾声，记住了山谷里最后一束光。",
+      }));
+    const tx = db.transaction("shelves", "readwrite");
+    tx.objectStore("shelves").put(
+      { works, entries, revision: 1, backup: "" },
+      "current",
+    );
+    await new Promise((resolve) => (tx.oncomplete = resolve));
+    db.close();
+  });
+  await p.reload();
+  await expect(p.locator(".shelf")).toHaveCount(4);
+  await snap(p, "gallery");
+  await nav(p, "典藏");
+  await p.getByLabel("排序").selectOption("3");
+  await expect(p.locator(".item").first()).toContainText("8.5");
+  await p.evaluate(() => window.scrollTo(0, 500));
+  await p.waitForTimeout(300);
+  const y = await p.evaluate(() => scrollY);
+  expect(y).toBeGreaterThan(0);
+  await nav(p, "设置");
+  await nav(p, "典藏");
+  await expect.poll(() => p.evaluate(() => scrollY)).toBe(y);
+  await nav(p, "设置");
+  const job = p.waitForEvent("download");
+  await click(p, "完整备份");
+  const path = await (await job).path();
+  await add(p, "新增一本书", "书籍");
+  await p.locator("form").evaluate((f) => {
+    f.requestSubmit();
+    f.requestSubmit();
+  });
+  await expect(p.locator(".item")).toHaveCount(31);
+  await nav(p, "设置");
+  await file(p).setInputFiles(path);
+  await click(p, "确认替换并恢复");
+  await expect(p.locator("footer")).toContainText("30 部作品");
+  await nav(p, "设置");
+  await click(p, "找回恢复前的副本");
+  await click(p, "确认替换并恢复");
+  await expect(p.locator("footer")).toContainText("31 部作品");
+});
