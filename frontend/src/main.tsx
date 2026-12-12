@@ -83,6 +83,8 @@ function App() {
     search = useRef<HTMLInputElement>(null),
     saving = useRef(false);
   const [reduced, reduce] = useState(localStorage.getItem("motion") === "off");
+  const [online, setOnline] = useState(false);
+  const [switching, setSwitching] = useState(false);
   const [expanded, expand] = useState(false);
   const [selectedYear, onYear] = useState("");
   const scroll = useRef([0, 0, 0, 0]);
@@ -138,6 +140,7 @@ function App() {
     focusWork("");
   }, [filters, sort]);
   useEffect(() => {
+    host?.SetOnlineEnabled?.(false).catch(() => {});
     load()
       .then((v) => {
         update(v);
@@ -904,6 +907,39 @@ function App() {
                 </div>
               ))}
             </section>
+            {host?.SetOnlineEnabled && (
+              <section>
+                <div className="row">
+                  <h2>拾光 · 联网获取作品资料</h2>
+                  <button
+                    className="ghost"
+                    aria-label="允许联网获取作品资料"
+                    aria-pressed={online}
+                    disabled={switching}
+                    onClick={async () => {
+                      setSwitching(true);
+                      try {
+                        await host!.SetOnlineEnabled(!online);
+                        setOnline(!online);
+                      } catch {
+                        tell("未能切换联网设置，请重试。");
+                      } finally {
+                        setSwitching(false);
+                      }
+                    }}
+                  >
+                    {online ? "本次已开启" : "已关闭"}
+                  </button>
+                </div>
+                <p>
+                  每次启动默认关闭。开启后，在添加作品或编辑资料时点「拾光」查询。
+                </p>
+                <p>
+                  手动搜索时，Wikidata 可见你输入的关键词和 IP
+                  地址。选择结果后会查询公开条目编号。不会上传典藏、评分或短评。
+                </p>
+              </section>
+            )}
             <section>
               <div className="row">
                 <h2>减少动效</h2>
@@ -919,7 +955,9 @@ function App() {
                 </button>
               </div>
             </section>
-            <p>余映 Afterglow　1.5.0-dev.5　·　离线使用，记录仅保存在本地</p>
+            <p>
+              余映 Afterglow　1.5.0-dev.6　·　支持离线使用，记录仅保存在本地
+            </p>
           </div>
         )}
       </main>
@@ -971,6 +1009,7 @@ function App() {
           )}
           {selected && ["edit", "add", "record"].includes(mode) && (
             <Editor
+              online={online}
               initial={selected}
               entry={entry}
               adding={mode === "add"}

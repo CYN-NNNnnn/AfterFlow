@@ -11,6 +11,7 @@ import (
 )
 
 type Work struct {
+	Wikidata    string   `json:"wikidata,omitempty"`
 	ID          string   `json:"id"`
 	Title       string   `json:"title"`
 	Original    string   `json:"original"`
@@ -114,14 +115,23 @@ func (s *Store) Load() (Data, error) {
 		return d, err
 	}
 	index := map[string]int{}
-	rows, err := tx.Query("SELECT works.*,coalesce(image,'') FROM works LEFT JOIN covers ON works.id=covers.work_id ORDER BY works.rowid")
+	// Old libraries and read-only snapshots may not have lookup sources.
+	var sources bool
+	if err = tx.QueryRow("SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='work_sources')").Scan(&sources); err != nil {
+		return d, err
+	}
+	query := "SELECT works.*,coalesce(image,''),'' FROM works LEFT JOIN covers ON works.id=covers.work_id"
+	if sources {
+		query = "SELECT works.*,coalesce(image,''),coalesce(wikidata,'') FROM works LEFT JOIN covers ON works.id=covers.work_id LEFT JOIN work_sources ON works.id=work_sources.work_id"
+	}
+	rows, err := tx.Query(query + " ORDER BY works.rowid")
 	if err != nil {
 		return d, err
 	}
 	defer rows.Close()
 	for rows.Next() {
 		w := Work{Tags: []string{}}
-		if err = rows.Scan(&w.ID, &w.Title, &w.Original, &w.Creator, &w.Year, &w.Type, &w.State, &w.Description, &w.Created, &w.Updated, &w.Favorite, &w.Deleted, &w.Cover); err != nil {
+		if err = rows.Scan(&w.ID, &w.Title, &w.Original, &w.Creator, &w.Year, &w.Type, &w.State, &w.Description, &w.Created, &w.Updated, &w.Favorite, &w.Deleted, &w.Cover, &w.Wikidata); err != nil {
 			return d, err
 		}
 		index[w.ID] = len(d.Works)
@@ -187,12 +197,24 @@ func (s *Store) Save(d Data, restore bool) error {
 	if _, err = tx.Exec("DELETE FROM works"); err != nil {
 		return err
 	}
+	hasSources := false
 	for _, w := range d.Works {
 		if _, err = tx.Exec("INSERT INTO works VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", w.ID, w.Title, w.Original, w.Creator, w.Year, w.Type, w.State, w.Description, w.Created, w.Updated, w.Favorite, w.Deleted); err != nil {
 			return err
 		}
 		for _, t := range w.Tags {
 			if _, err = tx.Exec("INSERT INTO tags VALUES(?,?)", w.ID, t); err != nil {
+				return err
+			}
+		}
+		if w.Wikidata != "" {
+			if !hasSources {
+				if _, err = tx.Exec("CREATE TABLE IF NOT EXISTS work_sources(work_id TEXT PRIMARY KEY REFERENCES works ON DELETE CASCADE, wikidata TEXT NOT NULL)"); err != nil {
+					return err
+				}
+				hasSources = true
+			}
+			if _, err = tx.Exec("INSERT INTO work_sources(work_id,wikidata) VALUES(?,?)", w.ID, w.Wikidata); err != nil {
 				return err
 			}
 		}

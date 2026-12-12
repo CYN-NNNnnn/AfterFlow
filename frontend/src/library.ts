@@ -30,6 +30,10 @@ const date = z.iso.datetime(),
 const WorkSchema = z.object({
   id: uuid,
   title,
+  wikidata: z
+    .string()
+    .regex(/^Q[1-9][0-9]{0,11}$/)
+    .optional(),
   original: z.string(),
   type: z.enum(types),
   year: z.string(),
@@ -127,7 +131,19 @@ export async function jpeg(file: File) {
   img.close();
   return c.toDataURL("image/jpeg", 0.9);
 }
+export type Candidate = { id: string; title: string; description: string };
+export type LookupResult = Candidate & {
+  original: string;
+  creator: string;
+  year: string;
+  tags: string[];
+  kind: Work["type"] | "";
+};
 type Host = {
+  SetOnlineEnabled: (enabled: boolean) => Promise<void>;
+  CloseLookup: () => Promise<void>;
+  SearchOnline: (query: string) => Promise<Candidate[]>;
+  OnlineDetails: (id: string) => Promise<LookupResult>;
   Previous: () => Promise<Library>;
   Load: () => Promise<Library>;
   Save: (d: Library, restore: boolean) => Promise<void>;
@@ -290,6 +306,7 @@ export function csv(d: Library) {
       "体验 ID",
       "简介",
       "录入时间",
+      "Wikidata 来源",
     ],
   ];
   const groups = byWork(d);
@@ -311,6 +328,7 @@ export function csv(d: Library) {
         e?.id,
         w.description,
         w.created,
+        w.wikidata,
       ]);
     }
   const cell = (v: unknown) =>

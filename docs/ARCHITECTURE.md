@@ -2,7 +2,7 @@
 
 ## 选择
 
-Wails v2 + Go + modernc SQLite 可以从当前 Linux 工具链生成 Windows x64 独立程序，无需 CGO。WebView2 渲染内嵌的 React、TypeScript 与 CSS。生产程序不启动 HTTP 监听服务，不连接外部数据源。当前没有账号、遥测、AI 或自动同步。
+Wails v2 + Go + modernc SQLite 可以从当前 Linux 工具链生成 Windows x64 独立程序，无需 CGO。WebView2 渲染内嵌的 React、TypeScript 与 CSS。生产程序不启动 HTTP 监听服务。默认离线，桌面端可在本次会话授权手动查询 Wikidata。当前没有账号、遥测、AI 或自动同步。
 
 入口 main_windows.go 通过 Wails 的 main.App 提供 Load、Save、Directory、PickDirectory、SwitchDirectory、Previous 和 Export。原生导出只允许 zip 或 csv，使用系统保存对话框，独占创建文件。重名请另选文件名。预览使用相同的校验、编辑和打包逻辑，通过 IndexedDB 事务代替桌面存储。浏览器的备份时间表示已触发文件下载，无法确认用户最终是否保存文件。
 
@@ -59,3 +59,11 @@ frontend/public/walnut.png 由内置 image_gen 工具为本项目生成。生成
 ## 1.0.0-dev.2 的兼容性
 
 dev.1 与 dev.2 共用 SQLite user_version=1 和备份格式 v1。浏览器在首次恢复前若尚无 current 键，会在同一事务把空库写入 previous。用户选择“找回恢复前的副本”后可以回到首次启动状态。桌面仍使用 SQLite 快照。
+
+### 拾光 · 1.5.0-dev.6
+
+main.App 暴露 SetOnlineEnabled、SearchOnline、OnlineDetails、CloseLookup。internal/lookup.Session 在内存保存开关和最近的候选，不持有数据库对象。Go 只向 https://www.wikidata.org/w/api.php 发送 GET，禁用跳转，不使用 Cookie，不记录关键词。不把远程地址或 HTML 交给 WebView。最多 100 个字符、8 条候选、每个操作 14 秒、单次响应 4 MiB。关闭查询窗口后丢弃候选并取消请求。
+
+[Wikibase API](https://www.mediawiki.org/wiki/Wikibase/API) 的 wbsearchentities 查询关键词。wbgetentities 只允许选中本次返回的 Q 编号，再按需合并请求主创与流派的公开标签。采用 P31、P1476、P577、P57/P50/P178/P170 和 P136。最早有效发布年份为默认值，若中文简介起始年份不同，可在预览中切换。主创和标签去重，优先中文。封面在 Canvas 排版自带 shelves.png，选用时存为 JPEG。
+
+首次保存含来源的作品时，在同一事务中创建可选表 work_sources，以外键级联关联作品。读取旧库和历史快照不建表。ZIP v1 可选字段 wikidata，CSV 末尾增加一列。来源为作品级最近一次选用的编号，未记录逐字段历史。旧版全库重写会丢失新增来源标记。

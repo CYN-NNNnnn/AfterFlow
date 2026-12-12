@@ -1,0 +1,130 @@
+.lookupBar,
+.lookup h3,
+.lookupHit,
+.lookupQuery {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.lookupBar {
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 10px;
+}
+.lookupBar .link,
+.lookup h3 {
+  color: var(--gold);
+}
+.lookupPreview .lookupYears label {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--gold);
+}
+.lookupYears select {
+  padding: 6px 8px;
+  font-size: 13px;
+  max-width: 60%;
+}
+.lookup p,
+.lookupBar small,
+.lookup small,
+.lookupSource {
+  display: block;
+  font-weight: 400;
+  font-size: 13px;
+  color: var(--dim);
+  line-height: 1.55;
+}
+.lookupSource {
+  margin-top: 14px;
+  user-select: text;
+}
+.lookup h3 {
+  justify-content: flex-start;
+  font-size: 17px;
+  flex-wrap: wrap;
+}
+.lookup h3 small {
+  margin-left: auto;
+}
+.lookup p:not(:empty) {
+  margin-top: 9px;
+}
+.lookup p[role="status"] {
+  color: var(--gold);
+}
+.lookupQuery {
+  margin: 16px 0 12px;
+}
+.lookupQuery input {
+  min-width: 0;
+  flex: 1;
+}
+.lookupHit {
+  width: 100%;
+  border-top: 1px solid var(--line);
+  padding: 10px 6px;
+  text-align: left;
+  white-space: normal;
+  margin-top: 4px;
+}
+.lookupHit:hover {
+  background: #edbb7210;
+  color: var(--gold);
+}
+.lookupHit svg {
+  flex: none;
+  color: var(--dim);
+}
+.lookupPreview {
+  display: grid;
+  grid-template-columns: 24% 1fr;
+  gap: 20px;
+  margin-top: 18px;
+}
+.lookupPreview img {
+  width: 100%;
+  display: block;
+  border-radius: 5px;
+  box-shadow: 0 10px 20px #0004;
+  margin-bottom: 8px;
+}
+.lookupPreview > div:first-child {
+  text-align: center;
+}
+.lookupPreview label {
+  display: grid;
+  grid-template-columns: 17px 66px 1fr;
+  gap: 8px;
+  align-items: start;
+  cursor: pointer;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.lookupPreview label span {
+  color: var(--dim);
+  font-size: 13px;
+}
+.lookupPreview input {
+  margin: 4px 0 0;
+  accent-color: var(--gold);
+  width: 16px;
+  height: 16px;
+  padding: 0;
+}
+.lookupPreview label:has(:checked) div {
+  color: #fff1d8;
+}
+.lookupPreview label div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.lookupPreview label small {
+  margin-top: 3px;
+}
+.lookupPreview label:hover span {
+  color: var(--gold);
+}

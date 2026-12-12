@@ -90,3 +90,37 @@ func TestRejectFutureSchema(t *testing.T) {
 		t.Fatal("future schema accepted")
 	}
 }
+func TestSourceRoundtrip(t *testing.T) {
+	dir := t.TempDir()
+	s, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := Data{Revision: 1, Works: []Work{{ID: "film", Title: "样片", Type: "电影", Wikidata: "Q123"}}}
+	if err = s.Save(d, false); err != nil {
+		t.Fatal(err)
+	}
+	s.Close()
+	s, err = Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	got, err := s.Load()
+	if err != nil || len(got.Works) != 1 || got.Works[0].Wikidata != "Q123" {
+		t.Fatal(got, err)
+	}
+	d.Revision++
+	d.Works[0].Wikidata = ""
+	if err = s.Save(d, true); err != nil {
+		t.Fatal(err)
+	}
+	prev, err := s.Previous()
+	if err != nil || prev.Works[0].Wikidata != "Q123" {
+		t.Fatal(prev, err)
+	}
+	got, err = s.Load()
+	if err != nil || got.Works[0].Wikidata != "" {
+		t.Fatal(got, err)
+	}
+}

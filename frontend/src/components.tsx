@@ -1,3 +1,4 @@
+import { Lookup } from "./Lookup";
 import { useRef, useState, useEffect, type ReactNode } from "react";
 import {
   BookOpen,
@@ -51,6 +52,11 @@ export function Modal({
     d.querySelector<HTMLInputElement>("[data-focus]")?.focus();
     return () => d.close();
   }, []);
+  function dismiss() {
+    const back = ref.current?.querySelector<HTMLButtonElement>(".lookupBack");
+    if (back) back.click();
+    else close();
+  }
   return (
     <dialog
       ref={ref}
@@ -61,7 +67,7 @@ export function Modal({
       onCancel={(e) => {
         e.preventDefault();
         if (cinema?.expanded) cinema.toggle();
-        else close();
+        else dismiss();
       }}
     >
       <div className="dialogHead">
@@ -77,7 +83,7 @@ export function Modal({
         ) : (
           <h2>{title}</h2>
         )}
-        <button className="icon" aria-label="关闭" onClick={close}>
+        <button className="icon" aria-label="关闭" onClick={dismiss}>
           <X />
         </button>
       </div>
@@ -118,6 +124,7 @@ export function Rating({ e }: { e?: Entry }) {
   );
 }
 export function Editor({
+  online,
   initial,
   entry,
   adding,
@@ -127,6 +134,7 @@ export function Editor({
   busy,
   close,
 }: {
+  online: boolean;
   initial: Work;
   entry?: Entry;
   adding: boolean;
@@ -152,6 +160,22 @@ export function Editor({
   const invalid =
     score !== "" && (!/^\d+(\.\d)?$/.test(score) || Number(score) > 10);
   const fileInput = useRef<HTMLInputElement>(null);
+  const [finding, find] = useState(false);
+  if (finding && online && !entry)
+    return (
+      <Lookup
+        work={w}
+        tags={tags}
+        adding={adding}
+        back={() => find(false)}
+        apply={(p, nextTags) => {
+          patch(p);
+          setTags(nextTags);
+          find(false);
+          warn("");
+        }}
+      />
+    );
   return (
     <form
       onSubmit={(ev) => {
@@ -189,6 +213,22 @@ export function Editor({
       <div className="scroll">
         {!entry ? (
           <>
+            {online && (
+              <div className="lookupBar">
+                <button
+                  type="button"
+                  className="link"
+                  disabled={reading || busy}
+                  onClick={() => find(true)}
+                >
+                  <Earth />
+                  拾光 · 联网查资料
+                </button>
+                <small>
+                  {w.wikidata ? "上次选用 " + w.wikidata : "Wikidata"}
+                </small>
+              </div>
+            )}
             <div className="fields">
               <div className="imageField">
                 <button
@@ -526,6 +566,9 @@ export function Detail({
             </button>
           </div>
           {w.description && <p className="prose synopsis">{w.description}</p>}
+          {w.wikidata && (
+            <p className="lookupSource">资料参考 · Wikidata {w.wikidata}</p>
+          )}
           <section className="chronicle" aria-label="体验时间轴">
             <h3>
               体验记录 <span>{entries.length}</span>

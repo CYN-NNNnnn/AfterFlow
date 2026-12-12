@@ -2,6 +2,7 @@ package main
 
 import (
 	"afterglow/internal/library"
+	"afterglow/internal/lookup"
 	"context"
 	"embed"
 	"encoding/base64"
@@ -21,6 +22,7 @@ import (
 var assets embed.FS
 
 type App struct {
+	online lookup.Session
 	mu     sync.Mutex
 	ctx    context.Context
 	store  *library.Store
@@ -28,6 +30,11 @@ type App struct {
 	picked string
 	dir    string
 }
+
+func (a *App) SetOnlineEnabled(on bool)                             { a.online.Enable(on) }
+func (a *App) CloseLookup()                                         { a.online.Clear() }
+func (a *App) SearchOnline(term string) ([]lookup.Candidate, error) { return a.online.Search(term) }
+func (a *App) OnlineDetails(id string) (lookup.Details, error)      { return a.online.Details(id) }
 
 var failure = errors.New("本地读写失败")
 
@@ -143,6 +150,7 @@ func main() {
 			}
 		},
 		OnShutdown: func(_ context.Context) {
+			a.online.Enable(false)
 			a.mu.Lock()
 			defer a.mu.Unlock()
 			if a.store != nil {
