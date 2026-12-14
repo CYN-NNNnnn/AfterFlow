@@ -219,3 +219,126 @@
 .reduced .momentTabs button::after {
   transition: none;
 }
+
+.recentPager {
+  display: flex;
+  gap: 1px;
+  align-items: center;
+  margin-left: clamp(2px, 1.4vw, 28px);
+}
+.recentPager button {
+  width: 32px;
+  height: 36px;
+  color: #d8cdbf;
+  border-radius: 20px;
+}
+.recentPager button:hover {
+  background: #f6daae10;
+  color: var(--gold);
+}
+.recentPager button.recentDot {
+  width: 21px;
+}
+.recentDot i {
+  width: 6px;
+  height: 6px;
+  border-radius: 6px;
+  background: #fff5e454;
+  transition: width 0.2s;
+}
+.recentDot[aria-pressed="true"] i {
+  width: 17px;
+  background: var(--gold);
+}
+.recentDot:hover i {
+  background: #ffe6bf;
+}
+.imprint {
+  display: flex;
+  align-items: center;
+  gap: 3%;
+  margin: -4px 0 23px;
+  padding: 18px 2%;
+  border-block: 1px solid #ddae692b;
+  background: linear-gradient(100deg, #da9f5010, transparent);
+  color: #d7cdc0;
+}
+.imprintTotal,
+.imprintTypes {
+  display: flex;
+  align-items: center;
+}
+.imprintTotal {
+  gap: 10px;
+  flex: none;
+}
+.imprintTotal strong {
+  font:
+    normal clamp(32px, 3vw, 50px)/1 Georgia,
+    serif;
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+.imprintTypes {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  flex: 1;
+}
+.imprintTypes button {
+  padding: 8px 4px;
+  border-left: 1px solid #f6d7a320;
+  color: #cac2b6;
+  font-size: 14px;
+  gap: 7px;
+}
+.imprintTypes button:hover:not(:disabled) {
+  background: #e6bc800c;
+  color: var(--gold);
+}
+.imprintTypes button:disabled {
+  cursor: default;
+}
+.imprintTypes svg {
+  width: 17px;
+  color: #c19e70;
+}
+.imprintTypes b {
+  font: normal 20px Georgia;
+  color: #fbe1b3;
+}
+@media (min-width: 911px) and (max-width: 1140px) {
+  .home .shelf .grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+@media (max-width: 960px) {
+  .imprintTypes {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .imprint {
+    padding-block: 10px;
+  }
+}
+@media (min-width: 681px) and (max-width: 910px) {
+  .home .shelf .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 680px) {
+  .imprint {
+    flex-direction: column;
+    gap: 10px;
+  }
+  .imprintTypes {
+    width: 100%;
+  }
+  .imprintTypes button:nth-child(3n + 1) {
+    border: 0;
+  }
+  .imprintTypes svg {
+    display: none;
+  }
+  .recentPager {
+    margin: 0;
+  }
+}

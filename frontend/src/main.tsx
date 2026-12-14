@@ -103,6 +103,9 @@ function App() {
   const recent = [...active]
     .filter((w) => last(w))
     .sort((a, b) => dateKey(b).localeCompare(dateKey(a)));
+  const completed = active
+    .filter((w) => w.state === 2)
+    .sort((a, b) => dateKey(b).localeCompare(dateKey(a)));
   const hero = recent[0] || active[0];
 
   const advanced = Object.values(filters).some(Boolean);
@@ -185,10 +188,11 @@ function App() {
   }
   function browse(type = "") {
     filter({ ...clean, type });
+    order(0);
     navigate(1, true);
   }
   function change(p: Partial<typeof clean>) {
-    filter({ ...filters, ...p });
+    filter({ ...(page !== 1 || (p.q && !filters.q) ? clean : filters), ...p });
     if (page !== 1) navigate(1, true);
     else window.scrollTo(0, 0);
   }
@@ -328,7 +332,7 @@ function App() {
   );
   const browseButton = (
     <button className="link more" onClick={() => browse()}>
-      查看全部
+      全部作品
       <ChevronRight />
     </button>
   );
@@ -359,7 +363,7 @@ function App() {
       </div>
     );
   }
-  function shelf(title: string, items: Work[], state = "") {
+  function shelf(title: string, items: Work[], state: string) {
     return (
       items.length > 0 && (
         <section className="shelf">
@@ -369,7 +373,7 @@ function App() {
               className="link more"
               onClick={() => {
                 filter({ ...clean, state });
-                order(title === "最近体验" ? 1 : 0);
+                order(state === "2" ? 1 : 0);
                 navigate(1, true);
               }}
             >
@@ -377,6 +381,36 @@ function App() {
               <ChevronRight />
             </button>
           </div>
+          {state === "2" && (
+            <div className="imprint" aria-label="已完成作品统计" role="group">
+              <div className="imprintTotal">
+                <span>已走过</span>
+                <strong>{items.length}</strong>
+                <span>部作品</span>
+              </div>
+              <div className="imprintTypes">
+                {types.map((type, i) => {
+                  const Icon = icons[i],
+                    count = items.filter((w) => w.type === type).length;
+                  return (
+                    <button
+                      key={type}
+                      disabled={!count}
+                      onClick={() => {
+                        filter({ ...clean, type, state });
+                        order(1);
+                        navigate(1, true);
+                      }}
+                    >
+                      <Icon />
+                      <span>{type}</span>
+                      <b>{count}</b>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
           {cards(items.slice(0, 6))}
         </section>
       )
@@ -573,6 +607,7 @@ function App() {
               <Moments
                 active={active}
                 latest={hero}
+                recent={recent.slice(0, 5)}
                 entries={entries}
                 open={(w, e) => modal("view", w, e)}
                 repeat={(w) =>
@@ -608,13 +643,12 @@ function App() {
                 active.filter((w) => w.state === 1),
                 "1",
               )}
-              {shelf("最近添加", active)}
               {shelf(
                 "想看 · 想读 · 想玩",
                 active.filter((w) => w.state === 0),
                 "0",
               )}
-              {recent.length > 1 && shelf("最近体验", recent)}
+              {shelf("拾光印记", completed, "2")}
               <section>
                 <div className="sectionHead">
                   <h2>分类浏览</h2>
@@ -680,7 +714,18 @@ function App() {
           <div className="wrap page">
             <div className="sectionHead">
               <h1>
-                典藏 <small>{visible.length} 部作品</small>
+                {filters.q
+                  ? "搜索结果"
+                  : filters.state === "2"
+                    ? "拾光印记"
+                    : filters.state === "1"
+                      ? "继续体验"
+                      : filters.state === "0"
+                        ? "心愿清单"
+                        : filters.state === "3"
+                          ? "已放弃"
+                          : filters.type || "全部作品"}{" "}
+                <small>{visible.length} 部作品</small>
               </h1>
               <div className="tools">
                 <label className="sort">
@@ -956,7 +1001,7 @@ function App() {
               </div>
             </section>
             <p>
-              余映 Afterglow　1.5.0-dev.6　·　支持离线使用，记录仅保存在本地
+              余映 Afterglow　1.5.0-dev.7　·　支持离线使用，记录仅保存在本地
             </p>
           </div>
         )}

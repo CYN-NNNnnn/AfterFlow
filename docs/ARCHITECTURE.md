@@ -67,3 +67,7 @@ main.App 暴露 SetOnlineEnabled、SearchOnline、OnlineDetails、CloseLookup。
 [Wikibase API](https://www.mediawiki.org/wiki/Wikibase/API) 的 wbsearchentities 查询关键词。wbgetentities 只允许选中本次返回的 Q 编号，再按需合并请求主创与流派的公开标签。采用 P31、P1476、P577、P57/P50/P178/P170 和 P136。最早有效发布年份为默认值，若中文简介起始年份不同，可在预览中切换。主创和标签去重，优先中文。封面在 Canvas 排版自带 shelves.png，选用时存为 JPEG。
 
 首次保存含来源的作品时，在同一事务中创建可选表 work_sources，以外键级联关联作品。读取旧库和历史快照不建表。ZIP v1 可选字段 wikidata，CSV 末尾增加一列。来源为作品级最近一次选用的编号，未记录逐字段历史。旧版全库重写会丢失新增来源标记。
+
+### 序厅 · 1.5.0-dev.7
+
+沿用 active 排除回收站，按 workId 分组取最新体验，timeKey 按日期比较，日期未知时沿用录入时间。Moments 接收至多五部不同作品，按 ID 记住手动选中的作品。印记与年轮都以 state=2 计完成数。分类和栏目按钮复用已有浏览页，显式指定筛选与排序。无存储结构变化。

@@ -6,6 +6,7 @@ import {
   Feather,
   Shuffle,
   ChevronRight,
+  ChevronLeft,
   RefreshCw,
   RotateCcw,
 } from "lucide-react";
@@ -28,12 +29,20 @@ type Scene = "latest" | "anniversary" | "distant" | "daily" | "random";
 type Props = {
   active: Work[];
   latest: Work;
+  recent: Work[];
   entries: Map<string, Entry[]>;
   open: (work: Work, entry?: Entry) => void;
   repeat: (work: Work) => void;
 };
 
-export function Moments({ active, latest, entries, open, repeat }: Props) {
+export function Moments({
+  active,
+  latest,
+  recent,
+  entries,
+  open,
+  repeat,
+}: Props) {
   const date = useLocalDate();
   const { anniversary, distant, daily } = useMemo(
     () => memories(active, entries, date),
@@ -41,6 +50,13 @@ export function Moments({ active, latest, entries, open, repeat }: Props) {
   );
   const [choice, choose] = useState<Scene>("latest");
   const [cursor, move] = useState(0);
+  const [recentId, setRecentId] = useState("");
+  const current = Math.max(
+    0,
+    recent.findIndex((w) => w.id === recentId),
+  );
+  const step = (delta: number) =>
+    setRecentId(recent[(current + delta + recent.length) % recent.length].id);
   const [drawn, setDrawn] = useState<{
     scope: Scope;
     type: string;
@@ -49,7 +65,7 @@ export function Moments({ active, latest, entries, open, repeat }: Props) {
   const options = [
     {
       key: "latest",
-      label: entries.has(latest.id) ? "最近体验" : "最近添加",
+      label: recent.length ? "最近体验" : "初入序厅",
       icon: History,
       show: true,
     },
@@ -85,7 +101,7 @@ export function Moments({ active, latest, entries, open, repeat }: Props) {
   const work =
     scene === "random"
       ? (candidates.find((w) => w.id === drawn.id) ?? candidates[0])
-      : (moment?.work ?? latest);
+      : (moment?.work ?? recent[current] ?? latest);
   const entry = moment?.entry ?? entries.get(work.id)?.[0];
   const atmosphere = useAtmosphere(work.cover);
   const random = scene === "random";
@@ -232,6 +248,38 @@ export function Moments({ active, latest, entries, open, repeat }: Props) {
               {quote ? "查看原文" : "查看详情"}
               <ChevronRight />
             </button>
+            {scene === "latest" && recent.length > 1 && (
+              <div
+                role="group"
+                aria-label="翻阅最近体验"
+                className="recentPager"
+                onKeyDown={(e) => {
+                  if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+                    e.preventDefault();
+                    step(e.key === "ArrowLeft" ? -1 : 1);
+                  }
+                }}
+              >
+                <button aria-label="上一部体验" onClick={() => step(-1)}>
+                  <ChevronLeft />
+                </button>
+                {recent.map((candidate, i) => (
+                  <button
+                    key={candidate.id}
+                    className="recentDot"
+                    title={candidate.title}
+                    aria-label={"第" + (i + 1) + "部 · " + candidate.title}
+                    aria-pressed={i === current}
+                    onClick={() => setRecentId(candidate.id)}
+                  >
+                    <i />
+                  </button>
+                ))}
+                <button aria-label="下一部体验" onClick={() => step(1)}>
+                  <ChevronRight />
+                </button>
+              </div>
+            )}
             {scene === "distant" && (
               <button className="ghost" onClick={() => repeat(work)}>
                 <RotateCcw />

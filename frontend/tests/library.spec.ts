@@ -322,7 +322,7 @@ async function sampleCollection(p: Page) {
     db.close();
   });
   await p.reload();
-  await expect(p.locator(".shelf")).toHaveCount(4);
+  await expect(p.locator(".shelf")).toHaveCount(3);
 }
 test("gallery, status sorting, scroll and recovery snapshot", async ({
   page: p,
@@ -867,4 +867,50 @@ test.describe("年轮", () => {
       await click(p, "关闭年度回顾");
     }
   });
+});
+
+test("序厅 · 最近五部、短评与印记分类、全局检索", async ({ page: p }) => {
+  await sampleCollection(p);
+  const hero = p.locator(".moments"),
+    pager = hero.locator(".recentPager");
+  await expect(p.locator(".shelf h2")).toHaveText([
+    "继续体验",
+    "想看 · 想读 · 想玩",
+    "拾光印记",
+  ]);
+  await expect(pager.locator(".recentDot")).toHaveCount(5);
+  const start = await hero.locator("h1").innerText();
+  await click(p, "上一部体验");
+  await expect(pager.locator(".recentDot").last()).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(hero.locator("h1")).not.toHaveText(start);
+  await expect(hero.locator(".momentText")).toContainText("山谷");
+  await p.keyboard.press("ArrowRight");
+  await expect(hero.locator("h1")).toHaveText(start);
+  await expect(p.locator(".imprintTotal strong")).toHaveText("6");
+  await expect(p.locator(".imprintTypes b")).toHaveText([
+    "2",
+    "0",
+    "2",
+    "0",
+    "2",
+    "0",
+  ]);
+  await p.locator(".imprintTypes button").first().click();
+  await expect(p.locator(".item")).toHaveCount(2);
+  await expect(p.getByLabel("按状态筛选")).toHaveValue("2");
+  await p.getByLabel("搜索作品").fill("城堡");
+  await expect(p.locator(".item")).toHaveCount(5);
+  await nav(p, "序厅");
+  await click(p, "全部作品");
+  await expect(p.locator(".item")).toHaveCount(30);
+  for (const width of [720, 390, 1366]) {
+    await p.setViewportSize({ width, height: 640 });
+    await nav(p, "序厅");
+    expect(
+      await p.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width);
+  }
 });
