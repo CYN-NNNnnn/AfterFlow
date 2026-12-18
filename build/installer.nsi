@@ -55,7 +55,7 @@ Section
  WriteRegStr HKCU "${KEY}" "DisplayName" "余映 Afterglow"
  WriteRegStr HKCU "${KEY}" "DisplayIcon" "$INSTDIR\Afterglow.exe"
  WriteRegStr HKCU "${KEY}" "InstallLocation" "$INSTDIR"
- WriteRegStr HKCU "${KEY}" "DisplayVersion" "1.5.0-dev.7"
+ WriteRegStr HKCU "${KEY}" "DisplayVersion" "1.5.0-dev.8"
  WriteRegStr HKCU "${KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
 SectionEnd
 Section "Uninstall"

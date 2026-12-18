@@ -124,3 +124,71 @@ func TestSourceRoundtrip(t *testing.T) {
 		t.Fatal(got, err)
 	}
 }
+
+func TestVaultUpgradeAndRecovery(t *testing.T) {
+	dir := t.TempDir()
+	s, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	original := Data{Revision: 1, Works: []Work{{ID: "test", Title: "星际穿越", Type: "电影", Wikidata: "Q13417189", Cover: "same", Favorite: true, Tags: []string{}}}, Entries: []Entry{}}
+	if err = s.Save(original, false); err != nil {
+		t.Fatal(err)
+	}
+	expectVersion := func(v int) {
+		var n int
+		if err := s.db.QueryRow("PRAGMA user_version").Scan(&n); err != nil || v != n {
+			t.Fatal(n, err)
+		}
+	}
+	expectVersion(1)
+	d, err := s.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.Revision++
+	d.Works[0].Vault = &VaultNote{Active: true, Date: "2026-12-14", Message: "遥远", Impact: "时间", Topics: []string{"重温", "星海"}, Rank: 1}
+	bad := d
+	bad.Entries = []Entry{{ID: "orphan", WorkID: "missing"}}
+	if err = s.Save(bad, false); err == nil {
+		t.Fatal("expected rollback")
+	}
+	expectVersion(1)
+	if err = s.Save(d, false); err != nil {
+		t.Fatal(err)
+	}
+	expectVersion(2)
+	before, err := s.Previous()
+	if err != nil || !reflect.DeepEqual(before, original) {
+		t.Fatal("legacy snapshot", err)
+	}
+	read, err := s.Load()
+	if err != nil || !reflect.DeepEqual(read, d) {
+		t.Fatal("readback", err)
+	}
+	d.Works[0].Vault.Active = false
+	d.Works[0].Deleted = true
+	d.Revision++
+	if err = s.Save(d, false); err != nil {
+		t.Fatal(err)
+	}
+	root, target := t.TempDir(), t.TempDir()
+	moved, err := s.Relocate(root, target, d.Revision)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer moved.Close()
+	got, err := moved.Load()
+	if err != nil || !reflect.DeepEqual(got, d) {
+		t.Fatal("migration", err)
+	}
+	original.Revision = d.Revision + 1
+	if err = moved.Save(original, true); err != nil {
+		t.Fatal(err)
+	}
+	prev, err := moved.Previous()
+	if err != nil || !reflect.DeepEqual(prev, d) {
+		t.Fatal("vault snapshot", err)
+	}
+}

@@ -2,7 +2,7 @@
 
 ## 选择
 
-Wails v2 + Go + modernc SQLite 可以从当前 Linux 工具链生成 Windows x64 独立程序，无需 CGO。WebView2 渲染内嵌的 React、TypeScript 与 CSS。生产程序不启动 HTTP 监听服务。默认离线，桌面端可在本次会话授权手动查询 Wikidata。当前没有账号、遥测、AI 或自动同步。
+Wails v2 + Go + modernc SQLite 可以从当前 Linux 工具链生成 Windows x64 独立程序，无需 CGO。WebView2 渲染内嵌的 React、TypeScript 与 CSS。生产程序不启动 HTTP 监听服务。默认离线，桌面端可在本次会话授权手动查询 Wikidata。当前没有账号、遥测、AI 或自动同步。典藏手记和展厅排序均由本机管理。
 
 入口 main_windows.go 通过 Wails 的 main.App 提供 Load、Save、Directory、PickDirectory、SwitchDirectory、Previous 和 Export。原生导出只允许 zip 或 csv，使用系统保存对话框，独占创建文件。重名请另选文件名。预览使用相同的校验、编辑和打包逻辑，通过 IndexedDB 事务代替桌面存储。浏览器的备份时间表示已触发文件下载，无法确认用户最终是否保存文件。
 
@@ -71,3 +71,11 @@ main.App 暴露 SetOnlineEnabled、SearchOnline、OnlineDetails、CloseLookup。
 ### 序厅 · 1.5.0-dev.7
 
 沿用 active 排除回收站，按 workId 分组取最新体验，timeKey 按日期比较，日期未知时沿用录入时间。Moments 接收至多五部不同作品，按 ID 记住手动选中的作品。印记与年轮都以 state=2 计完成数。分类和栏目按钮复用已有浏览页，显式指定筛选与排序。无存储结构变化。
+
+### 私人典藏 · 1.5.0-dev.8
+
+作品的可选 vault 字段保存 active、date、message、impact、topics 和 rank。主库和前端均按作品 ID 复用原封面。专题由展出作品的专题名生成，没有独立的空专题对象。顺序在所有专题之间共享。移出只更新 active，回收站单独遵循作品的 deleted 标志。
+
+SQLite 读取 v1、v2。首次写入手记前使用 VACUUM INTO 建立 before-*.sqlite，随后在带修订号校验的写事务中创建 vault_notes 表并设置 user_version=2。该表以 work_id 关联作品，data 保存结构化 JSON。事务出错可回滚，旧版拒绝打开升级后的主库，避免重写时遗失手记。打开旧库和普通无手记保存不触发升级。恢复 v1 备份到 v2 后主库仍为 v2。
+
+ZIP 在含手记时使用 manifest v2，否则使用 v1。沿用哈希与附件校验。CSV 增加典藏状态、日期、寄语、影响、专题和顺序列。典藏数据不会传给拾光。

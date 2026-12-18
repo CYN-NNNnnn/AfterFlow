@@ -73,7 +73,7 @@ export function excerpt(note: string) {
   return line.match(/^.*?[。！？!?…]+[”’」』"]*/u)?.[0] || line;
 }
 
-export const scopes = ["全部典藏", "想看 · 想读 · 想玩", "我的收藏"] as const;
+export const scopes = ["全部作品", "想看 · 想读 · 想玩", "我的收藏"] as const;
 export type Scope = (typeof scopes)[number];
 export function pool(works: Work[], scope: Scope, type: string) {
   return works.filter(

@@ -431,7 +431,7 @@ export function Yearbook({
           <div className="yrCopy">
             <div className="eyebrow">
               <i />
-              私人典藏手记
+              私人作品手记
             </div>
             <div className="yrTitle">
               <h1>年轮</h1>
@@ -476,9 +476,9 @@ export function Yearbook({
         </div>
       </div>
       <div className="wrap yrContent">
-        <section className="yrTotals" aria-label="典藏概览">
+        <section className="yrTotals" aria-label="作品概览">
           <h2>
-            典藏概览 <small>全部年份</small>
+            作品概览 <small>全部年份</small>
           </h2>
           {[
             [active.length, "部作品"],

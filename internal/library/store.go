@@ -2,6 +2,7 @@ package library
 
 import (
 	"database/sql"
+	"encoding/json"
 	"errors"
 	_ "modernc.org/sqlite"
 	"os"
@@ -10,22 +11,32 @@ import (
 	"time"
 )
 
+// VaultNote is part of one work. Removing it from display keeps its writing.
+type VaultNote struct {
+	Active  bool     `json:"active"`
+	Date    string   `json:"date"`
+	Message string   `json:"message"`
+	Impact  string   `json:"impact"`
+	Topics  []string `json:"topics"`
+	Rank    int      `json:"rank"`
+}
 type Work struct {
-	Wikidata    string   `json:"wikidata,omitempty"`
-	ID          string   `json:"id"`
-	Title       string   `json:"title"`
-	Original    string   `json:"original"`
-	Creator     string   `json:"creator"`
-	Year        string   `json:"year"`
-	Type        string   `json:"type"`
-	State       int      `json:"state"`
-	Tags        []string `json:"tags"`
-	Description string   `json:"description"`
-	Cover       string   `json:"cover"`
-	Created     string   `json:"created"`
-	Updated     string   `json:"updated"`
-	Favorite    bool     `json:"favorite"`
-	Deleted     bool     `json:"deleted"`
+	Vault       *VaultNote `json:"vault,omitempty"`
+	Wikidata    string     `json:"wikidata,omitempty"`
+	ID          string     `json:"id"`
+	Title       string     `json:"title"`
+	Original    string     `json:"original"`
+	Creator     string     `json:"creator"`
+	Year        string     `json:"year"`
+	Type        string     `json:"type"`
+	State       int        `json:"state"`
+	Tags        []string   `json:"tags"`
+	Description string     `json:"description"`
+	Cover       string     `json:"cover"`
+	Created     string     `json:"created"`
+	Updated     string     `json:"updated"`
+	Favorite    bool       `json:"favorite"`
+	Deleted     bool       `json:"deleted"`
 }
 type Entry struct {
 	ID      string   `json:"id"`
@@ -79,7 +90,7 @@ func openFile(p string, create bool) (*Store, error) {
 		switch {
 		case v == 0 && create && os.IsNotExist(statErr):
 			_, err = db.Exec(initial)
-		case v != 1:
+		case v != 1 && v != 2:
 			err = errors.New("不支持的数据版本，原库未改动")
 		}
 	}
@@ -140,6 +151,33 @@ func (s *Store) Load() (Data, error) {
 	if err = rows.Err(); err != nil {
 		return d, err
 	}
+
+	var version int
+	if err = tx.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
+		return d, err
+	}
+	if version == 2 {
+		notes, queryErr := tx.Query("SELECT work_id, data FROM vault_notes")
+		if queryErr != nil {
+			return d, queryErr
+		}
+		defer notes.Close()
+		for notes.Next() {
+			var id, raw string
+			var note VaultNote
+			if err = notes.Scan(&id, &raw); err != nil {
+				return d, err
+			}
+			i, ok := index[id]
+			if !ok || json.Unmarshal([]byte(raw), &note) != nil || note.Topics == nil || note.Date == "" || note.Rank < 0 {
+				return d, errors.New("典藏手记异常")
+			}
+			d.Works[i].Vault = &note
+		}
+		if err = notes.Err(); err != nil {
+			return d, err
+		}
+	}
 	rows, err = tx.Query("SELECT work_id,tag FROM tags ORDER BY rowid")
 	if err != nil {
 		return d, err
@@ -176,7 +214,21 @@ func (s *Store) Load() (Data, error) {
 func (s *Store) Save(d Data, restore bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if restore {
+
+	var version int
+	if err := s.db.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
+		return err
+	}
+	upgrade := false
+	if version == 1 {
+		for _, w := range d.Works {
+			if w.Vault != nil {
+				upgrade = true
+				break
+			}
+		}
+	}
+	if restore || upgrade {
 		p := filepath.Join(s.dir, "before-"+time.Now().UTC().Format("20060102-150405.000000000")+".sqlite")
 		if _, err := s.db.Exec("VACUUM INTO ?", p); err != nil {
 			return err
@@ -194,6 +246,12 @@ func (s *Store) Save(d Data, restore bool) error {
 	if n, _ := res.RowsAffected(); n != 1 {
 		return errors.New("版本冲突")
 	}
+	// Old clients rewrite every work on save. A version guard prevents them from silently losing notes.
+	if upgrade {
+		if _, err = tx.Exec("CREATE TABLE vault_notes(work_id TEXT PRIMARY KEY REFERENCES works ON DELETE CASCADE, data TEXT NOT NULL); PRAGMA user_version=2;"); err != nil {
+			return err
+		}
+	}
 	if _, err = tx.Exec("DELETE FROM works"); err != nil {
 		return err
 	}
@@ -204,6 +262,18 @@ func (s *Store) Save(d Data, restore bool) error {
 		}
 		for _, t := range w.Tags {
 			if _, err = tx.Exec("INSERT INTO tags VALUES(?,?)", w.ID, t); err != nil {
+				return err
+			}
+		}
+		if w.Vault != nil {
+			if w.Vault.Topics == nil || w.Vault.Date == "" || w.Vault.Rank < 0 {
+				return errors.New("典藏手记无效")
+			}
+			b, encodeErr := json.Marshal(w.Vault)
+			if encodeErr != nil {
+				return encodeErr
+			}
+			if _, err = tx.Exec("INSERT INTO vault_notes(work_id,data) VALUES(?,?)", w.ID, string(b)); err != nil {
 				return err
 			}
 		}

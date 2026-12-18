@@ -27,6 +27,17 @@ export const id = () => crypto.randomUUID();
 const date = z.iso.datetime(),
   uuid = z.uuid(),
   title = z.string().trim().min(1).max(240);
+const VaultSchema = z.object({
+  active: z.boolean(),
+  date: z.iso.date(),
+  message: z.string(),
+  impact: z.string(),
+  rank: z.int().nonnegative(),
+  topics: z
+    .array(z.string().trim().min(1))
+    .refine((xs) => new Set(xs).size === xs.length),
+});
+export type VaultNote = z.infer<typeof VaultSchema>;
 const WorkSchema = z.object({
   id: uuid,
   title,
@@ -34,6 +45,7 @@ const WorkSchema = z.object({
     .string()
     .regex(/^Q[1-9][0-9]{0,11}$/)
     .optional(),
+  vault: VaultSchema.optional(),
   original: z.string(),
   type: z.enum(types),
   year: z.string(),
@@ -232,7 +244,11 @@ export async function pack(d: Library) {
   for (const [name, data] of Object.entries(files))
     hashes[name] = await hash(data);
   files["manifest.json"] = strToU8(
-    JSON.stringify({ format: "Afterglow", version: 1, hashes }),
+    JSON.stringify({
+      format: "Afterglow",
+      version: works.some((w) => w.vault) ? 2 : 1,
+      hashes,
+    }),
   );
   const zip = zipSync(files, { level: 0 });
   if (Object.keys(files).length >= 65535 || zip.length > limit)
@@ -263,7 +279,7 @@ export async function unpack(file: File) {
     },
   });
   const meta = JSON.parse(strFromU8(files["manifest.json"]));
-  if (meta.format !== "Afterglow" || meta.version !== 1)
+  if (meta.format !== "Afterglow" || ![1, 2].includes(meta.version))
     throw Error("格式或版本不兼容。");
   const check = async (name: string) => {
     if (!files[name] || (await hash(files[name])) !== meta.hashes[name])
@@ -307,6 +323,12 @@ export function csv(d: Library) {
       "简介",
       "录入时间",
       "Wikidata 来源",
+      "典藏中",
+      "典藏日期",
+      "典藏寄语",
+      "作品影响",
+      "典藏专题",
+      "展出顺序",
     ],
   ];
   const groups = byWork(d);
@@ -329,6 +351,12 @@ export function csv(d: Library) {
         w.description,
         w.created,
         w.wikidata,
+        w.vault?.active ? "是" : "否",
+        w.vault?.date,
+        w.vault?.message,
+        w.vault?.impact,
+        w.vault?.topics.join("、"),
+        w.vault ? w.vault.rank + 1 : undefined,
       ]);
     }
   const cell = (v: unknown) =>

@@ -2,6 +2,7 @@ import { createRoot } from "react-dom/client";
 import { useEffect, useState, useRef, useMemo } from "react";
 import {
   House,
+  Gem,
   LibraryBig,
   TreeDeciduous,
   Settings,
@@ -44,6 +45,7 @@ import {
 import { icons, Cover, Detail, Editor, Modal, Rating } from "./components";
 import "./style.css";
 import "./feature.css";
+import { Vault, VaultEditor } from "./Vault";
 import { Moments } from "./Moments";
 import { Yearbook } from "./Yearbook";
 import {
@@ -56,9 +58,17 @@ import {
 
 const preview = !host && location.hostname.endsWith(".chatgpt.site");
 const pages = ["序厅", "典藏", "年轮", "设置"];
-const tabs = [House, LibraryBig, TreeDeciduous, Settings];
+const tabs = [House, Gem, TreeDeciduous, Settings];
 const clean = { type: "", state: "", tag: "", favorite: false, q: "" };
-type Mode = "add" | "view" | "edit" | "record" | "delete" | "restore" | "";
+type Mode =
+  | "vault"
+  | "add"
+  | "view"
+  | "edit"
+  | "record"
+  | "delete"
+  | "restore"
+  | "";
 function App() {
   const [d, update] = useState(empty),
     [ready, start] = useState(false),
@@ -68,6 +78,7 @@ function App() {
     [view, setView] = useState(initialView),
     [galleryId, focusWork] = useState(""),
     [sort, order] = useState(0);
+  const [fromDetail, returnToDetail] = useState(false);
   const [mode, setMode] = useState<Mode>(""),
     [selection, select] = useState<Work>(),
     [entry, focusEntry] = useState<Entry>();
@@ -87,7 +98,7 @@ function App() {
   const [switching, setSwitching] = useState(false);
   const [expanded, expand] = useState(false);
   const [selectedYear, onYear] = useState("");
-  const scroll = useRef([0, 0, 0, 0]);
+  const scroll = useRef([0, 0, 0, 0, 0]);
   const active = useMemo(
     () =>
       d.works
@@ -171,7 +182,12 @@ function App() {
   }
   function close() {
     if (!saving.current)
-      modal(["edit", "record", "delete"].includes(mode) ? "view" : "");
+      modal(
+        ["edit", "record", "delete"].includes(mode) ||
+          (mode === "vault" && fromDetail)
+          ? "view"
+          : "",
+      );
   }
   function add() {
     const w = newWork(
@@ -187,6 +203,7 @@ function App() {
     requestAnimationFrame(() => window.scrollTo(0, scroll.current[i]));
   }
   function browse(type = "") {
+    if (!type && !advanced) return navigate(1);
     filter({ ...clean, type });
     order(0);
     navigate(1, true);
@@ -203,7 +220,7 @@ function App() {
         busy ||
         destination ||
         !ready ||
-        document.querySelector(".review[open]")
+        document.querySelector(".review[open],.exhibit[open]")
       )
         return;
       const k = e.key.toLowerCase();
@@ -259,7 +276,7 @@ function App() {
       update(await save(next, restore));
       after?.();
       tell(success);
-    }, "保存失败，请检查空间和写入权限，或确认其他窗口没有修改典藏。原库未被替换。");
+    }, "保存失败，请检查空间和写入权限，或确认其他窗口没有修改作品库。原库未被替换。");
   }
   function put(w: Work, e?: Entry) {
     const next = {
@@ -295,6 +312,7 @@ function App() {
       msg,
       () => {
         if (mode === "delete") modal("");
+        if (mode === "vault") modal(fromDetail ? "view" : "");
       },
     );
   }
@@ -441,13 +459,13 @@ function App() {
         tell("已切换数据目录，原库已保留");
       },
       fatal
-        ? "无法打开该典藏，请选择包含有效 library.sqlite 的文件夹。"
+        ? "无法打开该作品库，请选择包含有效 library.sqlite 的文件夹。"
         : "未切换，仍在使用原库。请选择空文件夹，并检查可用空间和写入权限。",
     );
   }
   const directoryDialog = destination && (
     <Modal
-      title={fatal ? "重新定位典藏" : "更改数据目录"}
+      title={fatal ? "重新定位作品库" : "更改数据目录"}
       close={cancelDirectory}
       error={error}
     >
@@ -461,7 +479,9 @@ function App() {
           新目录<strong>{destination}</strong>
         </p>
         {fatal ? (
-          <p>校验后将打开这里的典藏，并记住新位置。两个目录的内容不会合并。</p>
+          <p>
+            校验后将打开这里的作品库，并记住新位置。两个目录的内容不会合并。
+          </p>
         ) : (
           <>
             <p>
@@ -485,7 +505,7 @@ function App() {
               ? "正在校验…"
               : "正在复制并校验…"
             : fatal
-              ? "打开此典藏"
+              ? "打开此作品库"
               : "确认复制并切换"}
         </button>
       </div>
@@ -495,14 +515,14 @@ function App() {
     return (
       <center>
         {fatal
-          ? "无法打开本地典藏，请检查目录权限或数据库版本。为保护原库，已停止写入。"
+          ? "无法打开本地作品库，请检查目录权限或数据库版本。为保护原库，已停止写入。"
           : "正在打开余映…"}
         {fatal && (
           <>
             {directory && <p className="location">{directory}</p>}
             {host && (
               <p>
-                如果磁盘已断开，请重新连接后重试。若已移动典藏，请重新定位。
+                如果磁盘已断开，请重新连接后重试。若已移动作品库，请重新定位。
               </p>
             )}
             {error && !destination && <p role="alert">{error}</p>}
@@ -551,11 +571,12 @@ function App() {
           <nav>
             {pages.map((name, i) => {
               const Icon = tabs[i];
+              const target = i === 1 ? 4 : i;
               return (
                 <button
                   key={name}
-                  aria-current={page === i ? "page" : undefined}
-                  onClick={() => navigate(i)}
+                  aria-current={page === target ? "page" : undefined}
+                  onClick={() => navigate(target)}
                 >
                   <Icon />
                   {name}
@@ -573,7 +594,10 @@ function App() {
                 value={page === 1 ? filters.q : ""}
                 onChange={(e) => change({ q: e.target.value })}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter") navigate(1, true);
+                  if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                    if (page !== 1) filter(clean);
+                    navigate(1, true);
+                  }
                 }}
               />
               {page === 1 && filters.q ? (
@@ -798,7 +822,7 @@ function App() {
             {visible.length === 0 ? (
               <div className="empty">
                 <LibraryBig />
-                <h2>{advanced ? "没有匹配的作品" : "典藏还是空的"}</h2>
+                <h2>{advanced ? "没有匹配的作品" : "作品库还是空的"}</h2>
                 <p>
                   {advanced
                     ? "试试其他关键词，或调整筛选条件。"
@@ -823,6 +847,32 @@ function App() {
               cards(visible, view === "list")
             )}
           </div>
+        )}
+        {page === 4 && (
+          <Vault
+            active={active}
+            busy={busy}
+            browse={() => browse()}
+            open={(w) => modal("view", w)}
+            edit={(w) => {
+              returnToDetail(false);
+              modal("vault", w);
+            }}
+            reorder={(ids) => {
+              const ranks = new Map(ids.map((id, i) => [id, i]));
+              commit(
+                {
+                  ...d,
+                  works: d.works.map((w) =>
+                    w.vault && ranks.has(w.id)
+                      ? { ...w, vault: { ...w.vault, rank: ranks.get(w.id)! } }
+                      : w,
+                  ),
+                },
+                "已更新展出顺序",
+              );
+            }}
+          />
         )}
         {page === 2 && (
           <Yearbook
@@ -883,7 +933,7 @@ function App() {
               </div>
               {host && (
                 <p>
-                  请选择本机的空文件夹。切换前会复制并校验典藏，原库会保留。
+                  请选择本机的空文件夹。切换前会复制并校验作品库，原库会保留。
                 </p>
               )}
               <p>
@@ -893,8 +943,8 @@ function App() {
                   : "尚未备份"}
               </p>
               <p>
-                完整备份包含封面、所有体验和回收站。CSV
-                仅供表格查看。导出文件均未加密，请妥善保管。
+                完整备份包含封面、所有体验、典藏手记和回收站。CSV
+                也含手记，仅供表格查看。导出文件均未加密，请妥善保管。
               </p>
               {!host && (
                 <p>
@@ -981,7 +1031,7 @@ function App() {
                 </p>
                 <p>
                   手动搜索时，Wikidata 可见你输入的关键词和 IP
-                  地址。选择结果后会查询公开条目编号。不会上传典藏、评分或短评。
+                  地址。选择结果后会查询公开条目编号。不会上传作品库、评分或短评。
                 </p>
               </section>
             )}
@@ -1001,7 +1051,7 @@ function App() {
               </div>
             </section>
             <p>
-              余映 Afterglow　1.5.0-dev.7　·　支持离线使用，记录仅保存在本地
+              余映 Afterglow　1.5.0-dev.8　·　支持离线使用，记录仅保存在本地
             </p>
           </div>
         )}
@@ -1019,6 +1069,7 @@ function App() {
           error={error}
           title={
             {
+              vault: selected?.vault?.active ? "编辑典藏" : "加入典藏",
               add: "添加作品",
               edit: "编辑资料",
               view: "作品详情",
@@ -1028,12 +1079,35 @@ function App() {
             }[mode]
           }
         >
+          {selected && mode === "vault" && (
+            <VaultEditor
+              work={selected}
+              works={d.works}
+              busy={busy}
+              close={close}
+              save={(vault) =>
+                changeWork(
+                  selected,
+                  { vault },
+                  vault.active
+                    ? selected.vault?.active
+                      ? "典藏手记已保存"
+                      : "已加入私人典藏"
+                    : "已移出典藏，手记已保留",
+                )
+              }
+            />
+          )}
           {selected && mode === "view" && (
             <Detail
               w={selected}
               highlight={entry?.id}
               entries={entries.get(selected.id) ?? []}
               busy={busy}
+              curate={() => {
+                returnToDetail(true);
+                modal("vault", selected);
+              }}
               edit={() => modal("edit")}
               record={(e) =>
                 modal(
@@ -1104,8 +1178,13 @@ function App() {
                 已校验 {pending.works.length} 部作品（含回收站{" "}
                 {pending.works.filter((w) => w.deleted).length} 部）、
                 {pending.entries.length} 条体验、
-                {pending.works.filter((w) => w.cover).length} 张封面。
-                <p>将替换当前典藏，恢复前会自动保留原库副本。</p>
+                {pending.works.filter((w) => w.cover).length} 张封面，
+                {
+                  pending.works.filter((w) => w.vault?.active && !w.deleted)
+                    .length
+                }{" "}
+                部典藏。
+                <p>将替换当前作品库，恢复前会自动保留原库副本。</p>
               </div>
               <div className="actions">
                 <button onClick={close} className="ghost">
@@ -1117,7 +1196,7 @@ function App() {
                   onClick={() =>
                     commit(
                       { ...pending, revision: d.revision },
-                      "已恢复典藏",
+                      "已恢复作品库",
                       () => {
                         modal("");
                         stage(undefined);

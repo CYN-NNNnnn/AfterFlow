@@ -52,7 +52,7 @@ export function ViewSwitcher({
   );
 }
 
-function Artwork({ work }: { work: Work }) {
+export function Artwork({ work }: { work: Work }) {
   const index = types.indexOf(work.type);
   return (
     <span className={`artwork tone${index}`} aria-hidden="true">

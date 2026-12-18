@@ -210,7 +210,8 @@ test("six types offline, validation, keyboard, recovery and duplicate", async ({
     await expect(btn(p, "已收藏")).toBeVisible();
     await p.keyboard.press("Escape");
   }
-  await nav(p, "典藏");
+  await nav(p, "序厅");
+  await click(p, "全部作品");
   await expect(p.locator(".item")).toHaveCount(6);
   await add(p, "我的书籍", "书籍");
   await click(p, "保留同名作品");
@@ -221,7 +222,8 @@ test("six types offline, validation, keyboard, recovery and duplicate", async ({
   await expect(p.locator(".item")).toHaveCount(6);
   await nav(p, "设置");
   await click(p, "恢复作品");
-  await nav(p, "典藏");
+  await nav(p, "序厅");
+  await click(p, "全部作品");
   await click(p, "紧凑列表");
   await expect(p.locator(".list .item")).toHaveCount(7);
   await p.locator(".item").last().click();
@@ -260,7 +262,8 @@ test("long titles, keyboard and scroll", async ({ page: p }) => {
     await p.keyboard.press("Control+n");
     await expect(p.getByLabel("作品名称")).toBeFocused();
     await p.keyboard.press("Escape");
-    await nav(p, "典藏");
+    await nav(p, "序厅");
+    await click(p, "全部作品");
     await p.locator(".item").first().click();
     await click(p, "移入回收站");
     await click(p, "确认移入");
@@ -329,7 +332,8 @@ test("gallery, status sorting, scroll and recovery snapshot", async ({
 }) => {
   await sampleCollection(p);
   await snap(p, "gallery");
-  await nav(p, "典藏");
+  await nav(p, "序厅");
+  await click(p, "全部作品");
   await p.getByLabel("排序").selectOption("3");
   await expect(p.locator(".item").first()).toContainText("8.5");
   await p.evaluate(() => window.scrollTo(0, 500));
@@ -337,7 +341,8 @@ test("gallery, status sorting, scroll and recovery snapshot", async ({
   const y = await p.evaluate(() => scrollY);
   expect(y).toBeGreaterThan(0);
   await nav(p, "设置");
-  await nav(p, "典藏");
+  await nav(p, "序厅");
+  await click(p, "全部作品");
   await expect.poll(() => p.evaluate(() => scrollY)).toBe(y);
   await nav(p, "设置");
   const job = p.waitForEvent("download");
@@ -364,7 +369,8 @@ test("art gallery and bookshelf share the collection and remember positions", as
   context,
 }) => {
   await sampleCollection(p);
-  await nav(p, "典藏");
+  await nav(p, "序厅");
+  await click(p, "全部作品");
   await click(p, "艺术画廊");
   const title = p.locator(".galleryInfo h2");
   await expect(title).toHaveText("冬日来信");
@@ -425,7 +431,8 @@ test("art gallery and bookshelf share the collection and remember positions", as
   }
   await context.setOffline(false);
   await p.reload();
-  await nav(p, "典藏");
+  await nav(p, "序厅");
+  await click(p, "全部作品");
   await expect(btn(p, "艺术画廊")).toHaveAttribute("aria-pressed", "true");
   await click(p, "封面网格");
   await expect(p.locator(".grid .item")).toHaveCount(30);
@@ -489,7 +496,8 @@ test("offline cover tones, immersion and timeline", async ({ page: p }) => {
     }
     await p.keyboard.press("Escape");
   }
-  await nav(p, "典藏");
+  await nav(p, "序厅");
+  await click(p, "全部作品");
   await click(p, "艺术画廊");
   await click(p, "下一部");
   const title = await p.locator(".galleryInfo h2").innerText();
@@ -687,7 +695,7 @@ test.describe("时光与回忆", () => {
     await expect(type).toHaveValue("");
     await expect(hero).toContainText("2 部可选");
     await expect(type.getByRole("option", { name: "游戏" })).toBeDisabled();
-    await range.selectOption("全部典藏");
+    await range.selectOption("全部作品");
     await expect(hero).toContainText("9 部可选");
     for (const [width, height] of [
       [1366, 768],

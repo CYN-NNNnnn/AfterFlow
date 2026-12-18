@@ -273,7 +273,7 @@ function Preview({
         <h3>
           选择要填入的资料<small>Wikidata · {item.id}</small>
         </h3>
-        <p>勾选后填入草稿，可继续修改。点「保存」才会写入典藏。</p>
+        <p>勾选后填入草稿，可继续修改。点「保存」才会写入作品库。</p>
         <div className="lookupPreview">
           <div>
             {cover && <img src={cover} alt="本地插画封面预览" />}

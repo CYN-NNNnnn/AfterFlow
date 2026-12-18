@@ -1,6 +1,7 @@
 import { Lookup } from "./Lookup";
 import { useRef, useState, useEffect, type ReactNode } from "react";
 import {
+  Gem,
   BookOpen,
   Clapperboard,
   Tv,
@@ -461,6 +462,7 @@ export function Detail({
   entries,
   edit,
   record,
+  curate,
   favorite,
   remove,
   busy,
@@ -470,6 +472,7 @@ export function Detail({
   entries: Entry[];
   edit: () => void;
   record: (e?: Entry) => void;
+  curate: () => void;
   favorite: () => void;
   remove: () => void;
   busy: boolean;
@@ -550,6 +553,14 @@ export function Detail({
             >
               <Heart fill={w.favorite ? "currentColor" : "none"} />
               {w.favorite ? "已收藏" : "收藏"}
+            </button>
+            <button
+              disabled={busy}
+              onClick={curate}
+              aria-pressed={!!w.vault?.active}
+            >
+              <Gem />
+              {w.vault?.active ? "编辑典藏" : "加入典藏"}
             </button>
             <button disabled={busy} onClick={edit}>
               <Pencil />
