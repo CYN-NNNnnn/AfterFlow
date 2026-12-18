@@ -5,10 +5,10 @@
 <h1 align="center">余映 Afterglow</h1>
 
 <p align="center"><strong>给看过的电影、读过的书和玩过的游戏，留一间私人展厅。</strong></p>
-<p align="center">Windows 11 x64 · 本地优先 · 无需账号 · 1.5.0-dev.8</p>
+<p align="center">Windows 11 x64 · 本地优先 · 无需账号 · 1.5.0-dev.9</p>
 <p align="center">
-  <strong><a href="https://github.com/CYN-NNNnnn/AfterFlow/releases/download/v1.5.0-dev.8/Afterglow-Setup-x64.exe">下载 Windows x64 安装包</a></strong> ·
-  <a href="https://github.com/CYN-NNNnnn/AfterFlow/releases/tag/v1.5.0-dev.8">预发布说明</a> ·
+  <strong><a href="https://github.com/CYN-NNNnnn/AfterFlow/releases/download/v1.5.0-dev.9/Afterglow-Setup-x64.exe">下载 Windows x64 安装包</a></strong> ·
+  <a href="https://github.com/CYN-NNNnnn/AfterFlow/releases/tag/v1.5.0-dev.9">预发布说明</a> ·
   <a href="#从源码运行">从源码运行</a> ·
   <a href="docs/GUIDE.md">使用指南</a> ·
   <a href="docs/TESTS.md">验收记录</a>
@@ -59,9 +59,11 @@
 
 ## 下载安装
 
-[下载 Afterglow-Setup-x64.exe](https://github.com/CYN-NNNnnn/AfterFlow/releases/download/v1.5.0-dev.8/Afterglow-Setup-x64.exe)（Windows 11 x64，10.64 MiB）。安装时可以选择程序目录，无需下载源码或安装开发工具。运行需要 Microsoft Edge WebView2 Runtime。
+**dev.9 修复了选择封面后应用退出的问题。** 取消选图也会保留编辑中的内容和原封面。
 
-当前为未签名的开发预览版，Windows 可能提示未知发布者。[发布说明](https://github.com/CYN-NNNnnn/AfterFlow/releases/tag/v1.5.0-dev.8)中提供 SHA-256 校验值。升级前请先在原版中做完整备份并退出程序。
+[下载 Afterglow-Setup-x64.exe](https://github.com/CYN-NNNnnn/AfterFlow/releases/download/v1.5.0-dev.9/Afterglow-Setup-x64.exe)（Windows 11 x64，10.64 MiB）。安装时可以选择程序目录，无需下载源码或安装开发工具。运行需要 Microsoft Edge WebView2 Runtime。
+
+当前为未签名的开发预览版，Windows 可能提示未知发布者。[发布说明](https://github.com/CYN-NNNnnn/AfterFlow/releases/tag/v1.5.0-dev.9)中提供 SHA-256 校验值。升级前请先在原版中做完整备份并退出程序。
 
 ## 从源码运行
 

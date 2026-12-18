@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { withFocusFix } from "./webview-focus.mjs";
 process.chdir(fileURLToPath(new URL("../", import.meta.url)));
 const run = (cmd, args, options = {}) =>
   execFileSync(cmd, args, { stdio: "inherit", ...options });
@@ -26,22 +27,31 @@ run("go", [
   "-o",
   "app_windows_amd64.syso",
 ]);
-run(
-  "go",
-  [
-    "build",
-    "-buildvcs=false",
-    "-tags",
-    "production",
-    "-trimpath",
-    "-ldflags=-s -w -H windowsgui",
-    "-o",
-    "release/Afterglow.exe",
-    ".",
-  ],
-  {
-    env: { ...process.env, GOOS: "windows", GOARCH: "amd64", CGO_ENABLED: "0" },
-  },
+withFocusFix((overlay) =>
+  run(
+    "go",
+    [
+      "build",
+      "-overlay",
+      overlay,
+      "-buildvcs=false",
+      "-tags",
+      "production",
+      "-trimpath",
+      "-ldflags=-s -w -H windowsgui",
+      "-o",
+      "release/Afterglow.exe",
+      ".",
+    ],
+    {
+      env: {
+        ...process.env,
+        GOOS: "windows",
+        GOARCH: "amd64",
+        CGO_ENABLED: "0",
+      },
+    },
+  ),
 );
 run(process.env.MAKENSIS || "makensis", [
   windows ? "/INPUTCHARSET" : "-INPUTCHARSET",

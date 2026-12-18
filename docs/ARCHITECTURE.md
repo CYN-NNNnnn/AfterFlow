@@ -79,3 +79,9 @@ main.App 暴露 SetOnlineEnabled、SearchOnline、OnlineDetails、CloseLookup。
 SQLite 读取 v1、v2。首次写入手记前使用 VACUUM INTO 建立 before-*.sqlite，随后在带修订号校验的写事务中创建 vault_notes 表并设置 user_version=2。该表以 work_id 关联作品，data 保存结构化 JSON。事务出错可回滚，旧版拒绝打开升级后的主库，避免重写时遗失手记。打开旧库和普通无手记保存不触发升级。恢复 v1 备份到 v2 后主库仍为 v2。
 
 ZIP 在含手记时使用 manifest v2，否则使用 v1。沿用哈希与附件校验。CSV 增加典藏状态、日期、寄语、影响、专题和顺序列。典藏数据不会传给拾光。
+
+## Windows 文件对话框与焦点（dev.9）
+
+在 Windows 11 上，WebView2 关闭选图窗口后触发 Wails 的 onFocus。go-webview2 v1.0.22 的 Chromium.Focus 会把 MoveFocus 的错误交给直接退出进程的 errorCallback。本机实测返回 E_INVALIDARG（0x80070057），随后文件选择结果本应正常到达页面。
+
+请用 `node build/windows.mjs` 构建。脚本调用 [webview-focus.mjs](../build/webview-focus.mjs)，用 Go 的 `-overlay` 在编译时仅处理该调用的这一错误码，不改变其他错误处理、共享模块缓存或 WebView2 安装。直接运行 `go build` 不会应用这项兼容修复。升级依赖时须复查此处，使用 [桌面回归测试](../build/test-cover.ps1) 验证后再移除或调整。

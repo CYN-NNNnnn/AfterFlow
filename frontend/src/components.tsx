@@ -66,6 +66,8 @@ export function Modal({
       }
       aria-label={title}
       onCancel={(e) => {
+        // The file picker's cancel event also bubbles through this dialog.
+        if (e.target !== e.currentTarget) return;
         e.preventDefault();
         if (cinema?.expanded) cinema.toggle();
         else dismiss();

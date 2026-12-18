@@ -27,6 +27,29 @@ async function snap(p: Page, key: string) {
     await p.screenshot({ path: process.env.SHOTS + "/" + key + ".png" });
   }
 }
+test("取消封面选图时保留草稿，Esc 仍可关闭表单", async ({ page: p }) => {
+  await open(p);
+  await add(p, "未保存的作品", "电影");
+  const picker = p.locator("dialog input[type=file]");
+  await picker.dispatchEvent("cancel", { bubbles: true });
+  await expect(p.getByLabel("作品名称")).toHaveValue("未保存的作品");
+  await picker.setInputFiles("public/atrium.png");
+  const cover = p.getByAltText("更换封面");
+  await expect(cover).toBeVisible();
+  const original = await cover.getAttribute("src");
+  await picker.dispatchEvent("cancel", { bubbles: true });
+  await expect(cover).toHaveAttribute("src", original!);
+  await picker.setInputFiles({
+    name: "损坏.png",
+    mimeType: "image/png",
+    buffer: Buffer.from("invalid"),
+  });
+  await expect(p.getByText(/无法读取图片/)).toBeVisible();
+  await expect(cover).toHaveAttribute("src", original!);
+  await p.keyboard.press("Escape");
+  await expect(p.locator("dialog")).toHaveCount(0);
+  await expect(btn(p, "添加第一部作品")).toBeVisible();
+});
 test("雪国 · restart, search, repeat, edit, portable ZIP and CSV", async ({
   browser,
 }, info) => {

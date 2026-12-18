@@ -1,3 +1,9 @@
+# 余映 · 1.5.0-dev.9 · 2026-12-18
+
+修复了 Windows 选择作品封面返回时的进程退出，以及取消选择文件会误关编辑表单的问题。已在 Windows 11 上通过原生对话框测试，包括原封面保留、保存重启与编辑更换。详见[验收记录](TESTS.md)和[构建说明](ARCHITECTURE.md)。
+
+[Windows x64 预发布版](https://github.com/CYN-NNNnnn/AfterFlow/releases/tag/v1.5.0-dev.9)沿用原有安装位置与数据格式。安装前退出程序并备份，安装后在设置底部确认版本号。未对用户的安装目录或作品库执行升级。
+
 # 余映 · 1.5.0-dev.8 · 2026-12-18
 
 [项目首页](../README.md) 新增序厅、画廊、书架、私人典藏、沉浸观赏、年轮和年度回顾七张桌面截图。原操作说明移至[使用与开发指南](GUIDE.md)。Windows 11 x64 安装包已发布至 [GitHub Releases](https://github.com/CYN-NNNnnn/AfterFlow/releases/tag/v1.5.0-dev.8)，标记为未签名的开发预览版。仓库首页提供直接下载入口。以下 release/ 路径指本地构建或验收产物，体验库和测试程序未随安装包发布。

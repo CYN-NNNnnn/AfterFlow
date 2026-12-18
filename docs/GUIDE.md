@@ -1,10 +1,10 @@
 # 余映 Afterglow 使用与开发指南
 
-[返回项目首页](../README.md) · 1.5.0-dev.8
+[返回项目首页](../README.md) · 1.5.0-dev.9
 
 面向 Windows 11 x64 的私人作品库。无需注册，首次启动为空库。电影、剧集、动漫、纪录片、书籍与游戏共用检索和备份，每次体验可以独立编辑。
 
-**这是未签名的开发版。** 本版包含新版序厅和私人典藏。Windows 11 验证范围见 [验收记录](TESTS.md)。重要资料请另留副本。
+**这是未签名的开发版。** 本版修复了 Windows 原生选图窗口关闭时可能引发的闪退。Windows 11 验证范围见 [验收记录](TESTS.md)。重要资料请另留副本。
 
 **私人典藏**　打开「典藏 → 挑选作品」，或从任一作品详情点「加入典藏」。可以填写典藏日期、寄语、对自己的影响，以及多个专题。点击装裱封面进入沉浸观赏，左右键翻阅当前专题，Esc 退出。「调整顺序」支持拖动和左右移动，顺序适用于全部专题。
 
@@ -30,7 +30,7 @@
 
 ## 在 Windows 11 试用
 
-1. [下载 Windows x64 安装包](https://github.com/CYN-NNNnnn/AfterFlow/releases/download/v1.5.0-dev.8/Afterglow-Setup-x64.exe)，或使用本地构建的 `release\Afterglow-Setup-x64.exe`。已有作品库时，先在原版设置中做完整备份。安装包与直接运行的 `release\Afterglow.exe` 默认共用当前用户的作品库。
+1. [下载 Windows x64 安装包](https://github.com/CYN-NNNnnn/AfterFlow/releases/download/v1.5.0-dev.9/Afterglow-Setup-x64.exe)，或使用本地构建的 `release\Afterglow-Setup-x64.exe`。已有作品库时，先在原版设置中做完整备份。安装包与直接运行的 `release\Afterglow.exe` 默认共用当前用户的作品库。
 2. 需要 Microsoft Edge WebView2 Evergreen Runtime，标准 Windows 11 通常已经具备。缺少时请先通过微软官方渠道安装，新机离线时请提前准备好运行时。
 3. 完全退出已有版本，再运行 Afterglow-Setup-x64.exe。首次默认安装到 `%LOCALAPPDATA%\Programs\Afterglow`，可以输入或浏览选择独立、可写的程序文件夹。新版重装会记住目录。升级建议沿用原位置，改选其他位置会保留旧程序文件。通过开始菜单或桌面打开「余映 Afterglow」。
 4. 从「添加第一部作品」开始。输入名称，选择类型，再选择状态。标记完成时可填实际日期、0 至 10 分的评分和短评。日期留空表示未知。进入详情后用「重读」等入口新增体验，「编辑体验」仅改选中的一条。
@@ -49,7 +49,7 @@
 
 使用 Node.js 24、npm 11、Go 1.24.6 或兼容版本、NSIS 3.11 Unicode，确保 PATH 中有 npm、go、makensis。也可用 MAKENSIS 指定可执行文件。第一次构建需要联网获取依赖。仓库不需要密钥或环境配置文件。
 
-在根目录运行 `node build/windows.mjs`。它会安装前端锁定依赖，检查类型、构建界面、执行 Go 测试、生成图标与 DPI 资源、编译 Windows x64 程序并写入 NSIS 安装包。输出在 release/。也适用于有 NSIS 的 Linux 构建机。
+在根目录运行 `node build/windows.mjs`。它会安装前端锁定依赖，检查类型、构建界面、执行 Go 测试、生成图标与 DPI 资源、编译 Windows x64 程序并写入 NSIS 安装包。输出在 release/。此命令会应用 Windows 选图焦点修复，请勿用裸 `go build` 替代。也适用于有 NSIS 的 Linux 构建机。
 
 若已安装 Chrome，可在项目根目录用 PowerShell 构建并测试。请按本机实际位置设置浏览器路径。
 

@@ -1051,7 +1051,7 @@ function App() {
               </div>
             </section>
             <p>
-              余映 Afterglow　1.5.0-dev.8　·　支持离线使用，记录仅保存在本地
+              余映 Afterglow　1.5.0-dev.9　·　支持离线使用，记录仅保存在本地
             </p>
           </div>
         )}
