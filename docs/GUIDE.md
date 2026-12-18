@@ -30,7 +30,7 @@
 
 ## 在 Windows 11 试用
 
-1. 使用本地构建的 `release\Afterglow-Setup-x64.exe`。已有作品库时，先在原版设置中做完整备份。安装包与直接运行的 `release\Afterglow.exe` 默认共用当前用户的作品库。
+1. [下载 Windows x64 安装包](https://github.com/CYN-NNNnnn/AfterFlow/releases/download/v1.5.0-dev.8/Afterglow-Setup-x64.exe)，或使用本地构建的 `release\Afterglow-Setup-x64.exe`。已有作品库时，先在原版设置中做完整备份。安装包与直接运行的 `release\Afterglow.exe` 默认共用当前用户的作品库。
 2. 需要 Microsoft Edge WebView2 Evergreen Runtime，标准 Windows 11 通常已经具备。缺少时请先通过微软官方渠道安装，新机离线时请提前准备好运行时。
 3. 完全退出已有版本，再运行 Afterglow-Setup-x64.exe。首次默认安装到 `%LOCALAPPDATA%\Programs\Afterglow`，可以输入或浏览选择独立、可写的程序文件夹。新版重装会记住目录。升级建议沿用原位置，改选其他位置会保留旧程序文件。通过开始菜单或桌面打开「余映 Afterglow」。
 4. 从「添加第一部作品」开始。输入名称，选择类型，再选择状态。标记完成时可填实际日期、0 至 10 分的评分和短评。日期留空表示未知。进入详情后用「重读」等入口新增体验，「编辑体验」仅改选中的一条。

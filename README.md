@@ -7,6 +7,8 @@
 <p align="center"><strong>给看过的电影、读过的书和玩过的游戏，留一间私人展厅。</strong></p>
 <p align="center">Windows 11 x64 · 本地优先 · 无需账号 · 1.5.0-dev.8</p>
 <p align="center">
+  <strong><a href="https://github.com/CYN-NNNnnn/AfterFlow/releases/download/v1.5.0-dev.8/Afterglow-Setup-x64.exe">下载 Windows x64 安装包</a></strong> ·
+  <a href="https://github.com/CYN-NNNnnn/AfterFlow/releases/tag/v1.5.0-dev.8">预发布说明</a> ·
   <a href="#从源码运行">从源码运行</a> ·
   <a href="docs/GUIDE.md">使用指南</a> ·
   <a href="docs/TESTS.md">验收记录</a>
@@ -55,9 +57,13 @@
 - **备份与恢复**　完整 ZIP 可用于恢复，CSV 适合查阅。数据库、备份和导出的表格均无应用层加密，可能包含私人手记，请妥善保管。
 - **可选的联网查询**　桌面版「拾光」每次启动默认关闭。手动开启并搜索后，Wikidata 会收到查询词和请求 IP，选取结果时还会查询条目编号。你可以核对资料后再填入草稿。评分、短评和手记不会随查询发送。
 
-## 从源码运行
+## 下载安装
 
-当前仓库提供源码。版本 `1.5.0-dev.8` 是未签名的开发版，已有作品库请先做完整备份。
+[下载 Afterglow-Setup-x64.exe](https://github.com/CYN-NNNnnn/AfterFlow/releases/download/v1.5.0-dev.8/Afterglow-Setup-x64.exe)（Windows 11 x64，10.64 MiB）。安装时可以选择程序目录，无需下载源码或安装开发工具。运行需要 Microsoft Edge WebView2 Runtime。
+
+当前为未签名的开发预览版，Windows 可能提示未知发布者。[发布说明](https://github.com/CYN-NNNnnn/AfterFlow/releases/tag/v1.5.0-dev.8)中提供 SHA-256 校验值。升级前请先在原版中做完整备份并退出程序。
+
+## 从源码运行
 
 在 Windows 11 x64 上准备 Git、Node.js 24、npm 11、Go 1.24.6 或兼容版本、NSIS 3.11 Unicode 和 WebView2 Runtime。确保 `npm`、`go`、`makensis` 可从命令行调用。首次构建需要联网下载依赖。
 
